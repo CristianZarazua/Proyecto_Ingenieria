@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiSistema } from '@/servicios/apiSistema';
+import IconoSistema from '@/componentes/IconoSistema';
 import {
   CatalogosSistema,
   CicloAcreditacion,
@@ -87,10 +88,14 @@ export default function InformePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Informe de Seguimiento</h1>
-          <p className="mt-1 text-sm text-slate-600">Registra el avance, las observaciones y las evidencias de cada recomendación.</p>
+      <header className="page-hero flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="page-hero-icon"><IconoSistema nombre="informe" className="h-6 w-6" /></span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765A10]">Seguimiento</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Informe de Seguimiento</h1>
+            <p className="mt-1 text-sm text-slate-600">Registra el avance, las observaciones y las evidencias de cada recomendación.</p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-3">
           {usuario.rol !== 'JEFATURA' && (

@@ -59,7 +59,7 @@ export default function LoginPage() {
 
   return (
     <div className="fondo-unam-animado flex min-h-screen flex-col justify-center px-4 py-12">
-      <div className="mx-auto w-full max-w-md rounded-xl border border-amber-400/30 bg-white/95 p-8 shadow-2xl backdrop-blur-sm">
+      <div className="aparecer mx-auto w-full max-w-md rounded-2xl border border-white/40 bg-white p-8 shadow-2xl">
         <div className="mb-6 border-b border-slate-200 pb-4 text-center">
           <div className="mx-auto mb-3 flex items-center justify-center">
             <Image
@@ -109,13 +109,13 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="usuario@pcpuma.acatlan.unam.mx"
                 required
-                className="w-full rounded border border-slate-300 px-3 py-2.5 text-sm text-slate-900 focus:border-[#134074] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 shadow-sm"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full rounded bg-[#0B2545] py-2.5 text-sm font-semibold text-white transition hover:bg-[#134074]"
+              className="w-full rounded-lg bg-[#0B2545] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#134074]"
             >
               Continuar
             </button>
@@ -134,13 +134,13 @@ export default function LoginPage() {
                 onChange={(e) => setCodigoOtp(e.target.value.replace(/\D/g, ''))}
                 placeholder="000000"
                 required
-                className="w-full rounded border border-slate-300 px-3 py-2.5 text-center font-mono text-lg tracking-widest text-slate-900 focus:border-[#134074] focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-center font-mono text-lg tracking-widest text-slate-900 shadow-sm"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full rounded bg-emerald-700 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
+              className="w-full rounded-lg bg-emerald-700 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800"
             >
               Verificar e Ingresar
             </button>

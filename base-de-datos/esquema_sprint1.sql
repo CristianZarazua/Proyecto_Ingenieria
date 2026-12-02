@@ -45,6 +45,25 @@ CREATE TABLE recordatorios_semanales (
   CONSTRAINT fk_recordatorio_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
+CREATE TABLE configuraciones_smtp (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  host VARCHAR(255) NOT NULL,
+  puerto SMALLINT UNSIGNED NOT NULL,
+  usuario VARCHAR(255) NOT NULL,
+  remitente VARCHAR(255) NOT NULL,
+  clave_cifrada TEXT NOT NULL,
+  actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE configuracion_smtp_activa (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  perfil_id INT UNSIGNED NULL,
+  CONSTRAINT fk_smtp_activo_perfil FOREIGN KEY (perfil_id)
+    REFERENCES configuraciones_smtp(id) ON DELETE SET NULL
+);
+
+INSERT INTO configuracion_smtp_activa (id, perfil_id) VALUES (1, NULL);
+
 -- Catalogos administrables
 CREATE TABLE cat_categorias (
   id INT AUTO_INCREMENT PRIMARY KEY,

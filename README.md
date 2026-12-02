@@ -1,218 +1,95 @@
-<p align="center">
-  <img src="assets/Logotipo_corporativo_Orvant_Technologies.png" alt="Orvant Technologies" width="420" />
-</p>
+# Sistema de Seguimiento a la Mejora Continua
 
-<h1 align="center">Proyecto de Ingeniería de Software</h1>
+Aplicación académica para la Unidad de Planeación y las Jefaturas de Programa
+de la FES Acatlán. Permite administrar ciclos de acreditación y dar seguimiento
+a Planes de Mejora Continua e Informes.
 
-<p align="center">
-  <em>«Innovación que transforma»</em>
-</p>
+## Tecnologías
 
-<p align="center">
-  <strong>Orvant Technologies</strong><br />
-  Repositorio de uso académico
-</p>
+- **Interfaz:** Next.js, React, TypeScript y Tailwind CSS.
+- **API:** Node.js, Express y TypeScript.
+- **Base de datos:** MariaDB.
 
----
+## Funciones principales
 
-## Sobre el proyecto
+- Acceso institucional con código OTP por correo.
+- Gestión de cuentas y permisos para Administrador, Planeador y Jefatura.
+- Captura, borradores, revisión y validación de Planes e Informes.
+- Registro de evidencias PDF y ligas web.
+- Exportación de reportes en Word y PDF.
+- Configuración de cuentas SMTP y notificaciones por correo.
 
-Este repositorio corresponde al **Proyecto de Ingeniería de Software** desarrollado por **Orvant Technologies** como parte de la asignatura homónima. Su propósito es **exclusivo** para el alojamiento, las pruebas y el despliegue del proyecto académico.
+## Requisitos
 
-El contenido aquí presente —código, scripts, documentación y recursos— debe utilizarse de forma **ética y adecuada**, respetando las normas de la institución y la propiedad intelectual de la empresa.
+Node.js 20.9 o posterior, npm y MariaDB. El backend y el frontend se ejecutan
+en terminales separadas.
 
----
+## Instalación local
 
-## Sobre Orvant Technologies
+1. Inicia MariaDB y crea una base nueva con el esquema y datos de demostración:
 
-**Orvant Technologies** es una empresa orientada al desarrollo de soluciones tecnológicas con un enfoque en la innovación aplicada. Su lema, *"Innovación que transforma"*, resume la filosofía con la que aborda cada proyecto: llevar ideas a implementaciones concretas que generen valor real.
-
-Este repositorio forma parte de su línea de formación académica de los integrantes.
-
----
-
-## Alcance del repositorio
-
-- **Alojamiento** del código fuente del proyecto.
-- **Pruebas** y validación de funcionalidades.
-- **Despliegue** de versiones para revisión académica.
-
----
-
-<p align="center">
-  <img src="assets/Logotipo_tecnológico_azul_ORVANT.png" alt="Orvant Technologies Official Logo" width="420" />
-</p>
-
-### Acceso restringido
-
-Aunque el repositorio es **público**, el acceso y los cambios están limitados a los integrantes del equipo y a los evaluadores autorizados.
-
----
-
-# Sistema de Seguimiento a la Mejora Continua (FES Acatlán)
-
-Plataforma web desarrollada para la **Unidad de Planeación** y las **Jefaturas de Programa** de la Facultad de Estudios Superiores Acatlán (UNAM). Centraliza la administración de cuentas y catálogos, los ciclos de acreditación y la captura, revisión y consulta de los Planes de Mejora Continua y sus Informes de Seguimiento.
-
----
-
-## Stack Tecnológico
-
-- **Frontend:** Next.js (App Router), React, TypeScript y Tailwind CSS.
-- **Backend:** Node.js, Express, TypeScript, JWT y `mysql2`.
-- **Base de Datos:** MariaDB.
-- **Servidor / Entorno de Pruebas:** Debian Linux Server + SSH / VS Code Port Forwarding; HTTPS en producción mediante proxy inverso.
-
----
-
-## Funcionalidades disponibles
-
-- **Acceso institucional y seguridad:** Validación estricta de dominio `@pcpuma.acatlan.unam.mx`, OTP de 6 dígitos por correo en producción para todos los roles, vigencia de 10 minutos y bloqueo automático tras 3 intentos fallidos. En desarrollo, Administrador entra sin OTP para facilitar las pruebas y las demás cuentas reciben un código simulado si no hay SMTP configurado.
-- **Gestión de cuentas y roles:** El Administrador da de alta cuentas de `JEFATURA` (`TITULAR` / `AUXILIAR`) y `PLANEADOR`, individualmente o por lotes de hasta 100 correos. No hay autorregistro público ni creación de nuevos Administradores desde esta función. Se conserva el máximo de **2 cuentas activas por licenciatura** y la activación/desactivación sin pérdida de historial. Planeador consulta y revisa globalmente y administra ciclos/catálogos, pero no cuentas.
-- **Catálogos y acreditaciones:** Administración de licenciaturas, organismos, categorías, indicadores, áreas responsables y porcentajes; cada ciclo incluye fecha inicial y final de acreditación.
-- **Plan de Mejora Continua:** Captura de recomendaciones y acciones, guardado de borradores privados por creador, envío, devolución con observaciones por recomendación y validación administrativa o de Planeador.
-- **Informe de Seguimiento:** Captura de porcentaje de avance y observaciones, envío y revisión por recomendación a cargo de Administrador o Planeador.
-- **Evidencias:** Carga de archivos PDF validados por contenido (hasta 20 MB) y registro de ligas HTTP/HTTPS; consulta y eliminación con aislamiento por licenciatura.
-- **Reportes:** Descarga del Plan y del Informe en Word editable o PDF. Los documentos incluyen el periodo de acreditación y los logotipos institucionales.
-- **Control de acceso:** Las Jefaturas consultan únicamente la información de su licenciatura; Planeador consulta globalmente sin administrar usuarios ni editar avances/evidencias; los borradores solo son visibles para su creador.
-
-## Referencia de requisitos
-
-Los siguientes identificadores se conservan únicamente como referencia académica; no se muestran en la interfaz ni se usan como etiquetas funcionales del código.
-
-| Identificador | Función | Estado |
-|---|---|---|
-| PB-07 | Reporte del Plan de Mejora Continua en Word y PDF | Implementado |
-| PB-08 | Estados y validación administrativa del Plan | Implementado |
-| PB-09 | Captura del avance y observaciones del Informe | Implementado |
-| PB-10 | Evidencias PDF y ligas por recomendación | Implementado |
-| PB-11 | Reporte del Informe en Word y PDF | Implementado |
-| PB-12 | Revisión y devolución del Informe | Implementado |
-| PB-13 | Borradores editables y privados por creador | Implementado |
-| PB-14 | Envío parcial o completo con resumen de pendientes | Pendiente |
-| PB-15 | Corrección de capturas por el Administrador | Pendiente |
-| PB-16 | Recordatorios programados por correo | Pendiente |
-| PB-17 | Aviso por correo a Planeación al enviar | Pendiente |
-
----
-
-## Estructura General del Repositorio
-
-El proyecto está organizado en tres módulos principales para separar la capa de datos, la API REST y la interfaz web:
-
-```text
-Proyecto_Ingenieria/
-├── README.md                                  # Documentación general del repositorio
-├── .gitignore                                 # Exclusión de dependencias, builds y archivos .env
-├── assets/                                    # Logotipos institucionales y corporativos
-│   ├── Logotipo_corporativo_Orvant_Technologies.png
-│   ├── Logotipo_tecnológico_azul_ORVANT.png
-│   ├── FES_blanco.png                         # Logotipo institucional para encabezados oscuros
-│   └── escudo-unam-blanco.png                 # Escudo institucional para encabezados oscuros
-├── base-de-datos/
-│   ├── README.md                              # Modelo de datos, instalación y migración segura
-│   ├── esquema_sprint1.sql                    # Esquema completo para una instalación nueva
-│   ├── semilla_sprint1.sql                    # Datos iniciales de ejemplo
-│   ├── migracion_informes_borradores_evidencias.sql # Migración aditiva para una base existente
-│   ├── migracion_rol_planeador.sql            # Agrega el rol Planeador a una base existente
-│   ├── migracion_notificaciones_correo.sql    # Verificación de correo y recordatorios semanales
-│   └── provisionar_cuenta_prueba_planeador.sql # Cuenta de prueba, solo para desarrollo
-├── backend/
-│   ├── .env.example                           # Plantilla de variables de entorno (BD, SMTP, puerto y JWT)
-│   ├── package.json
-│   └── src/
-│       ├── index.ts                           # Servidor Express, CORS, endpoint /api/health y montaje de rutas
-│       ├── config/
-│       │   ├── db.ts                          # Pool de conexiones hacia MariaDB
-│       │   └── mailer.ts                      # Envío SMTP de OTP y notificaciones
-│       ├── middlewares/
-│       │   └── auth.ts                        # Verificación de tokens JWT y control de acceso por rol
-│       ├── utils/
-│       │   └── correoInstitucional.ts         # Normalización y validación del dominio institucional
-│       ├── routes/
-│       │   ├── auth.routes.ts                 # Solicitud de acceso, generación y validación de OTP
-│       │   ├── admin.routes.ts                # Usuarios, licenciaturas, ciclos y catálogos
-│       │   ├── planes.routes.ts               # Captura, consulta y revisión de recomendaciones
-│       │   ├── borradores.routes.ts           # Borradores privados por creador
-│       │   ├── seguimiento.routes.ts          # Avance, estados y evidencias del Informe
-│       │   └── reportes.routes.ts             # Descarga de reportes por ciclo
-│       └── services/
-│           ├── notificacionesEmail.ts         # Avisos de envío/revisión y recordatorios semanales
-│           └── reportes.ts                    # Generación de Word y PDF desde los mismos datos
-├── frontend/
-│   ├── next.config.ts                         # Proxy local de /api/* hacia el backend
-│   ├── package.json
-│   └── src/
-│       ├── app/
-│       │   ├── globals.css                    # Estilos globales y configuración de Tailwind CSS
-│       │   ├── layout.tsx                     # Estructura raíz y tipografía de la aplicación
-│       │   ├── page.tsx                       # Redirección inicial hacia el inicio de sesión
-│       │   ├── login/
-│       │   │   └── page.tsx                   # Acceso institucional y verificación OTP
-│       │   └── tablero/
-│       │       ├── layout.tsx                 # Barra lateral, encabezado y control de sesión
-│       │       ├── page.tsx                   # Panel de resumen
-│       │       ├── planes/
-│       │       │   └── page.tsx               # Plan, borradores y descarga del reporte
-│       │       ├── informe/
-│       │       │   └── page.tsx               # Avance, observaciones, evidencias y reporte
-│       │       └── administracion/
-│       │           └── page.tsx               # Gestión de cuentas, ciclos y catálogos
-│       ├── servicios/
-│       │   └── apiSistema.ts                  # Cliente HTTP centralizado con sesión JWT
-│       └── tipos/
-│           └── sistema.ts                     # Interfaces y contratos de datos TypeScript
-└── deploy/
-    └── nginx/
-        └── orvant.conf.example                # Proxy HTTPS de ejemplo para producción
-```
-
----
-
-## Guía Rápida de Ejecución Local
-
-1. **Base de datos (MariaDB):** Solo para crear una instalación nueva y vacía:
    ```bash
    sudo mariadb < base-de-datos/esquema_sprint1.sql
    sudo mariadb < base-de-datos/semilla_sprint1.sql
    ```
-   Para una base existente, no ejecutes el esquema inicial porque elimina y vuelve a crear la base. Aplica la migración aditiva:
-   ```bash
-   sudo mariadb < base-de-datos/migracion_informes_borradores_evidencias.sql
-   sudo mariadb < base-de-datos/migracion_rol_planeador.sql
-   sudo mariadb < base-de-datos/migracion_notificaciones_correo.sql
-   ```
-2. **Backend (Puerto 3001):**
+
+   **El esquema inicial elimina y vuelve a crear la base
+   `mejora_continua_acatlan`. No lo ejecutes sobre una base con datos que deban
+   conservarse.** Para actualizar una base existente, consulta
+   [base-de-datos/README.md](./base-de-datos/README.md).
+
+2. Crea un usuario MariaDB para la aplicación con permisos limitados de lectura
+   y escritura sobre `mejora_continua_acatlan`. No uses las credenciales de
+   administración de MariaDB en el backend.
+
+3. Configura e inicia el backend:
+
    ```bash
    cd backend
-   cp .env.example .env   # Configurar MariaDB y SMTP (requerido para OTP por correo)
-   npm install
+   cp .env.example .env
+   # Completa las variables locales de base de datos y JWT_SECRET.
+   npm ci
    npm run dev
    ```
-   Para probar correo con Google Workspace, configura `SMTP_HOST=smtp.gmail.com`,
-   `SMTP_PORT=587`, `SMTP_USER` y `SMTP_FROM` con la cuenta institucional, y
-   `SMTP_PASS` con una contraseña de aplicación autorizada por la organización.
-   No uses la contraseña normal ni la compartas por chat. En desarrollo,
-   `FORCE_ADMIN_OTP=true` habilita OTP para Administrador; sin SMTP se muestra
-   un código simulado y no se envía correo real.
-3. **Frontend (Puerto 3000):**
+
+4. En otra terminal, inicia el frontend:
+
    ```bash
    cd frontend
-   npm install
+   npm ci
    npm run dev
    ```
 
-Para validar el backend, ejecuta `npm run build` desde `backend/`. El frontend tiene errores de TypeScript preexistentes en `ModalAjusteFecha.tsx` y `datosIniciales.ts`; están fuera de las funcionalidades descritas arriba.
+5. Abre `http://localhost:3000`. El frontend reenvía las peticiones `/api` al
+   backend en `http://127.0.0.1:3001`.
 
-Al enviar o revisar una recomendación del Plan o del Informe, el sistema avisa
-por correo a Planeación o a las Jefaturas activas de la licenciatura. Los
-recordatorios de pendientes se procesan los lunes a las 9:00 (hora de Ciudad
-de México) mientras el backend está en ejecución; SMTP debe estar configurado.
-El Administrador puede cambiar su correo desde Administración, verificando el
-nuevo correo mediante OTP, y enviar un correo de prueba a su dirección actual.
+## Correo y OTP
 
-### HTTPS en producción
+En desarrollo, el Administrador puede ingresar sin OTP salvo que se active
+`FORCE_ADMIN_OTP=true`; sin SMTP, los demás códigos se simulan localmente.
+Para enviar correos reales, configura una cuenta SMTP desde **Administración →
+Correo y notificaciones**. Las credenciales se almacenan cifradas en MariaDB.
+Mantén `SMTP_ENCRYPTION_KEY` estable y respáldala de forma segura: si se pierde,
+no se podrán descifrar las contraseñas SMTP guardadas. Si no se define, se usa
+`JWT_SECRET` para derivarla. No guardes secretos en Git.
 
-El navegador se conecta por HTTPS al proxy inverso, y Next.js reenvía `/api/*`
-al backend mediante loopback HTTP. Ese tráfico no sale del servidor. Consulta
-`frontend/README.md` y `deploy/nginx/orvant.conf.example`; el dominio y los
-certificados deben configurarse en el servidor, no en el código ni en Git.
+La aplicación usa el remitente SMTP activo para OTP, avisos de envío/revisión y
+recordatorios semanales. Estos últimos se procesan los lunes a las 9:00, hora
+de Ciudad de México, mientras el backend está en ejecución.
+
+## Validación
+
+Desde cada módulo:
+
+```bash
+# backend/
+npm run build
+
+# frontend/
+npm run lint
+npm run build
+```
+
+Consulta los pasos y migraciones de base de datos en
+[base-de-datos/README.md](./base-de-datos/README.md), y los detalles del
+servidor en [backend/README.md](./backend/README.md).

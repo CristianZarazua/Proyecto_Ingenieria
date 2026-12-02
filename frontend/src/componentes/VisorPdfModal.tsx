@@ -10,8 +10,8 @@ export default function VisorPdfModal({ titulo, urlPdf, onCerrar }: VisorPdfModa
   if (!urlPdf) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
-      <div className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4" role="dialog" aria-modal="true" aria-label={titulo}>
+      <div className="aparecer flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl">
         <div className="flex items-center justify-between bg-[#0B2545] px-5 py-3 text-white">
           <div>
             <p className="text-xs uppercase tracking-wider text-slate-300">

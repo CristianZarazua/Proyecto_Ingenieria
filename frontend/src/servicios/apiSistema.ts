@@ -17,6 +17,27 @@ import {
 const KEY_TOKEN = 'smc_token_v1';
 const KEY_USUARIO = 'smc_usuario_v1';
 
+export interface ConfiguracionSmtp {
+  perfiles: PerfilSmtp[];
+  activoId: number | null;
+  origen: 'interfaz' | 'entorno' | 'ninguno';
+  configurado: boolean;
+  claveEnEntorno: boolean;
+}
+
+export interface PerfilSmtp {
+  id: number;
+  host: string;
+  puerto: number;
+  usuario: string;
+  remitente: string;
+  seleccionado: boolean;
+  activo: boolean;
+  claveGuardada: boolean;
+  claveIlegible: boolean;
+  actualizadoEn: string;
+}
+
 async function peticion<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem(KEY_TOKEN) : null;
   const headers: Record<string, string> = {
@@ -117,6 +138,44 @@ export const apiSistema = {
 
   probarCorreoAdmin(): Promise<{ mensaje: string }> {
     return peticion('/admin/correo/prueba', { method: 'POST' });
+  },
+
+  obtenerConfiguracionSmtp(): Promise<ConfiguracionSmtp> {
+    return peticion<ConfiguracionSmtp>('/admin/correo/smtp');
+  },
+
+  crearConfiguracionSmtp(datos: {
+    host: string;
+    puerto: number;
+    usuario: string;
+    remitente: string;
+    clave: string;
+    activo: boolean;
+  }): Promise<ConfiguracionSmtp & { mensaje: string }> {
+    return peticion('/admin/correo/smtp', { method: 'POST', body: JSON.stringify(datos) });
+  },
+
+  editarConfiguracionSmtp(id: number, datos: {
+    host: string;
+    puerto: number;
+    usuario: string;
+    remitente: string;
+    clave?: string;
+    activo: boolean;
+  }): Promise<ConfiguracionSmtp & { mensaje: string }> {
+    return peticion(`/admin/correo/smtp/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
+  },
+
+  activarConfiguracionSmtp(id: number): Promise<ConfiguracionSmtp & { mensaje: string }> {
+    return peticion(`/admin/correo/smtp/${id}/activar`, { method: 'PATCH' });
+  },
+
+  eliminarConfiguracionSmtp(id: number): Promise<ConfiguracionSmtp & { mensaje: string }> {
+    return peticion(`/admin/correo/smtp/${id}`, { method: 'DELETE' });
+  },
+
+  probarConfiguracionSmtp(id: number): Promise<{ mensaje: string }> {
+    return peticion(`/admin/correo/smtp/${id}/prueba`, { method: 'POST' });
   },
 
   obtenerUsuarios(): Promise<Usuario[]> {

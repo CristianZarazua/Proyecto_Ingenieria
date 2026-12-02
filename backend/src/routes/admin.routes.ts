@@ -4,7 +4,14 @@ import { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { pool } from '../config/db.js';
 import { AuthRequest, PayloadUsuario, firmarToken, verificarToken, requerirRoles } from '../middlewares/auth.js';
 import { normalizarCorreoInstitucional } from '../utils/correoInstitucional.js';
-import { enviarCorreo, enviarCorreoOtp } from '../config/mailer.js';
+import { enviarCorreo, enviarCorreoOtp, enviarPruebaSmtp } from '../config/mailer.js';
+import {
+  activarSmtp,
+  eliminarSmtp,
+  guardarSmtp,
+  obtenerSmtpPorId,
+  resumenSmtp,
+} from '../config/smtpConfig.js';
 const router = Router();
 router.use(verificarToken);
 
@@ -170,6 +177,88 @@ router.post('/admin/correo/cambio/verificar', requerirRoles('ADMINISTRADOR'), as
     res.status(500).json({ mensaje: 'No se pudo actualizar el correo del Administrador.' });
   } finally {
     conexion.release();
+  }
+});
+
+router.get('/admin/correo/smtp', requerirRoles('ADMINISTRADOR'), async (_req: AuthRequest, res: Response) => {
+  try {
+    res.json(await resumenSmtp());
+  } catch (error) {
+    console.error('Error al consultar SMTP:', error instanceof Error ? error.message : 'error');
+    res.status(500).json({ mensaje: 'No se pudo consultar la configuración de correo. Verifique la conexión a la base de datos.' });
+  }
+});
+
+router.post('/admin/correo/smtp', requerirRoles('ADMINISTRADOR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const resumen = await guardarSmtp({ ...(req.body || {}), activo: req.body?.activo !== false });
+    res.status(201).json({ ...resumen, mensaje: 'Cuenta SMTP agregada.' });
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'No se pudo guardar la configuración SMTP.';
+    const estado = mensaje.startsWith('Indique') || mensaje.startsWith('El puerto') ||
+      mensaje.startsWith('La clave') || mensaje.startsWith('Defina')
+      ? 400
+      : 500;
+    if (estado === 500) console.error('Error al guardar SMTP:', mensaje);
+    res.status(estado).json({ mensaje });
+  }
+});
+
+router.put('/admin/correo/smtp/:id', requerirRoles('ADMINISTRADOR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      res.status(400).json({ mensaje: 'Identificador de cuenta SMTP inválido.' });
+      return;
+    }
+    const resumen = await guardarSmtp(req.body || {}, id);
+    res.json({ ...resumen, mensaje: 'Cuenta SMTP actualizada.' });
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'No se pudo actualizar la cuenta SMTP.';
+    const estado = mensaje.startsWith('Indique') || mensaje.startsWith('El puerto') ||
+      mensaje.startsWith('La clave') || mensaje.startsWith('Defina')
+      ? 400
+      : mensaje.startsWith('No se encontró') ? 404 : 500;
+    if (estado === 500) console.error('Error al actualizar SMTP:', mensaje);
+    res.status(estado).json({ mensaje });
+  }
+});
+
+router.patch('/admin/correo/smtp/:id/activar', requerirRoles('ADMINISTRADOR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const resumen = await activarSmtp(Number(req.params.id));
+    res.json({ ...resumen, mensaje: 'Cuenta SMTP activa para todos los correos del sistema.' });
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'No se pudo activar la cuenta SMTP.';
+    const estado = mensaje.startsWith('Identificador') ? 400 : mensaje.startsWith('No se encontró') ? 404 : 400;
+    res.status(estado).json({ mensaje });
+  }
+});
+
+router.delete('/admin/correo/smtp/:id', requerirRoles('ADMINISTRADOR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const resumen = await eliminarSmtp(Number(req.params.id));
+    res.json({ ...resumen, mensaje: 'Cuenta SMTP eliminada.' });
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : 'No se pudo eliminar la cuenta SMTP.';
+    const estado = mensaje.startsWith('Identificador') ? 400 : mensaje.startsWith('No se encontró') ? 404 : 500;
+    if (estado === 500) console.error('Error al eliminar SMTP:', mensaje);
+    res.status(estado).json({ mensaje });
+  }
+});
+
+router.post('/admin/correo/smtp/:id/prueba', requerirRoles('ADMINISTRADOR'), async (req: AuthRequest, res: Response) => {
+  try {
+    const smtp = await obtenerSmtpPorId(Number(req.params.id));
+    if (!smtp) {
+      res.status(404).json({ mensaje: 'No se encontró la cuenta SMTP o su clave no se puede descifrar.' });
+      return;
+    }
+    await enviarPruebaSmtp(smtp, req.usuario!.email);
+    res.json({ mensaje: `Correo de prueba enviado a ${req.usuario!.email}.` });
+  } catch (error) {
+    console.error('Error al probar la cuenta SMTP:', error instanceof Error ? error.message : 'error');
+    res.status(502).json({ mensaje: 'Falló el envío de prueba. Verifique el servidor, puerto y credenciales SMTP.' });
   }
 });
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { apiSistema } from '@/servicios/apiSistema';
+import IconoSistema from '@/componentes/IconoSistema';
 import {
   CicloAcreditacion,
   EstadoPlan,
@@ -179,11 +180,14 @@ export default function ResumenTableroPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765A10]">Resumen ejecutivo</p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Tablero de seguimiento</h1>
-          <p className="mt-1 text-sm text-slate-600">{descripcion}</p>
+      <header className="page-hero flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="page-hero-icon"><IconoSistema nombre="inicio" className="h-6 w-6" /></span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765A10]">Resumen ejecutivo</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">Tablero de seguimiento</h1>
+            <p className="mt-1 text-sm text-slate-600">{descripcion}</p>
+          </div>
         </div>
         {usuario.rol !== 'JEFATURA' && (
           <label className="min-w-60 text-xs font-semibold text-slate-700">

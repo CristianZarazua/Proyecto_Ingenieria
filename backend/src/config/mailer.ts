@@ -1,12 +1,11 @@
 import nodemailer from 'nodemailer';
+import { obtenerSmtpActivo, smtpConfigurado, SmtpActivo } from './smtpConfig.js';
 
-export function smtpConfigurado(): boolean {
-  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
-}
+export { smtpConfigurado };
 
 export async function enviarCorreo(destinatario: string, asunto: string, texto: string): Promise<boolean> {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
-  if (!smtpConfigurado()) {
+  const smtp = await obtenerSmtpActivo();
+  if (!smtp) {
     if (process.env.NODE_ENV === 'production') {
       throw new Error('SMTP debe estar configurado para enviar correos en producción.');
     }
@@ -15,19 +14,34 @@ export async function enviarCorreo(destinatario: string, asunto: string, texto: 
   }
 
   const transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: Number(SMTP_PORT) || 587,
-    secure: Number(SMTP_PORT) === 465,
-    auth: { user: SMTP_USER, pass: SMTP_PASS },
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.port === 465,
+    auth: { user: smtp.user, pass: smtp.pass },
   });
 
   await transporter.sendMail({
-    from: SMTP_FROM || SMTP_USER,
+    from: smtp.from,
     to: destinatario,
     subject: asunto,
     text: texto,
   });
   return true;
+}
+
+export async function enviarPruebaSmtp(smtp: SmtpActivo, destinatario: string): Promise<void> {
+  const transporter = nodemailer.createTransport({
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.port === 465,
+    auth: { user: smtp.user, pass: smtp.pass },
+  });
+  await transporter.sendMail({
+    from: smtp.from,
+    to: destinatario,
+    subject: 'Prueba de correo - Seguimiento a la Mejora Continua',
+    text: 'El envío de correo de esta cuenta SMTP funciona correctamente.',
+  });
 }
 
 export async function enviarCorreoOtp(destinatario: string, codigo: string): Promise<boolean> {

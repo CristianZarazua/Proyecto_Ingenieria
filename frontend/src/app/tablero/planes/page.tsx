@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiSistema } from '@/servicios/apiSistema';
+import IconoSistema from '@/componentes/IconoSistema';
 import {
   Usuario,
   Licenciatura,
@@ -249,13 +250,16 @@ export default function PlanesPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1700px] space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="min-w-0 border-l-4 border-[#D4AF37] pl-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765A10]">Captura y seguimiento</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Plan de Mejora Continua</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-600">
-            Captura y consulta de recomendaciones, acciones, metas y fechas de cumplimiento.
-          </p>
+      <div className="page-hero flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="page-hero-icon"><IconoSistema nombre="plan" className="h-6 w-6" /></span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765A10]">Captura y seguimiento</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Plan de Mejora Continua</h1>
+            <p className="mt-1 max-w-2xl text-sm text-slate-600">
+              Captura y consulta de recomendaciones, acciones, metas y fechas de cumplimiento.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

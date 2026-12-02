@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { apiSistema } from '@/servicios/apiSistema';
+import { apiSistema, ConfiguracionSmtp } from '@/servicios/apiSistema';
+import IconoSistema from '@/componentes/IconoSistema';
 import {
   Usuario,
   Licenciatura,
@@ -29,6 +30,16 @@ export default function AdministracionPage() {
   const [codigoCambioCorreo, setCodigoCambioCorreo] = useState('');
   const [esperandoCodigoCorreo, setEsperandoCodigoCorreo] = useState(false);
   const [codigoCambioSimulado, setCodigoCambioSimulado] = useState<string | null>(null);
+  const [smtp, setSmtp] = useState<ConfiguracionSmtp | null>(null);
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPuerto, setSmtpPuerto] = useState('587');
+  const [smtpUsuario, setSmtpUsuario] = useState('');
+  const [smtpRemitente, setSmtpRemitente] = useState('');
+  const [smtpClave, setSmtpClave] = useState('');
+  const [editSmtpId, setEditSmtpId] = useState<number | null>(null);
+  const [activarSmtpAlGuardar, setActivarSmtpAlGuardar] = useState(true);
+  const [mostrarFormularioSmtp, setMostrarFormularioSmtp] = useState(false);
+  const [guardandoSmtp, setGuardandoSmtp] = useState(false);
 
   // Formulario de cuentas
   const [editUsuarioId, setEditUsuarioId] = useState<number | null>(null);
@@ -170,6 +181,110 @@ export default function AdministracionPage() {
     }
   };
 
+  const cargarSmtp = async () => {
+    setSmtp(await apiSistema.obtenerConfiguracionSmtp());
+  };
+
+  const limpiarFormularioSmtp = () => {
+    setEditSmtpId(null);
+    setSmtpHost('');
+    setSmtpPuerto('587');
+    setSmtpUsuario('');
+    setSmtpRemitente('');
+    setSmtpClave('');
+    setActivarSmtpAlGuardar(!smtp?.activoId);
+    setMostrarFormularioSmtp(false);
+  };
+
+  const editarPerfilSmtp = (perfil: NonNullable<ConfiguracionSmtp['perfiles']>[number]) => {
+    setEditSmtpId(perfil.id);
+    setSmtpHost(perfil.host);
+    setSmtpPuerto(String(perfil.puerto));
+    setSmtpUsuario(perfil.usuario);
+    setSmtpRemitente(perfil.remitente);
+    setSmtpClave('');
+    setActivarSmtpAlGuardar(perfil.seleccionado);
+    setMostrarFormularioSmtp(true);
+    setError('');
+    setMensaje('');
+  };
+
+  const guardarSmtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setMensaje('');
+    setGuardandoSmtp(true);
+    try {
+      const datos = {
+        host: smtpHost,
+        puerto: Number(smtpPuerto),
+        usuario: smtpUsuario,
+        remitente: smtpRemitente,
+        clave: smtpClave || undefined,
+        activo: activarSmtpAlGuardar,
+      };
+      const resultado = editSmtpId
+        ? await apiSistema.editarConfiguracionSmtp(editSmtpId, datos)
+        : await apiSistema.crearConfiguracionSmtp({
+          ...datos,
+          clave: smtpClave,
+        });
+      setSmtp(resultado);
+      limpiarFormularioSmtp();
+      setMensaje(resultado.mensaje);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar la configuración SMTP.');
+    } finally {
+      setGuardandoSmtp(false);
+    }
+  };
+
+  const activarPerfilSmtp = async (id: number) => {
+    setError('');
+    setMensaje('');
+    setGuardandoSmtp(true);
+    try {
+      const resultado = await apiSistema.activarConfiguracionSmtp(id);
+      setSmtp(resultado);
+      setMensaje(resultado.mensaje);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo activar la cuenta SMTP.');
+    } finally {
+      setGuardandoSmtp(false);
+    }
+  };
+
+  const eliminarPerfilSmtp = async (id: number) => {
+    if (!window.confirm('¿Eliminar esta cuenta SMTP? Si está activa, el sistema usará otra cuenta activa o el respaldo del archivo .env.')) return;
+    setError('');
+    setMensaje('');
+    setGuardandoSmtp(true);
+    try {
+      const resultado = await apiSistema.eliminarConfiguracionSmtp(id);
+      setSmtp(resultado);
+      if (editSmtpId === id) limpiarFormularioSmtp();
+      setMensaje(resultado.mensaje);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar la cuenta SMTP.');
+    } finally {
+      setGuardandoSmtp(false);
+    }
+  };
+
+  const probarPerfilSmtp = async (id: number) => {
+    setError('');
+    setMensaje('');
+    setGuardandoSmtp(true);
+    try {
+      const resultado = await apiSistema.probarConfiguracionSmtp(id);
+      setMensaje(resultado.mensaje);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo probar la cuenta SMTP.');
+    } finally {
+      setGuardandoSmtp(false);
+    }
+  };
+
   const solicitarCambioCorreoAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -305,7 +420,21 @@ export default function AdministracionPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <header className="page-hero flex items-center gap-4 p-5 sm:p-6">
+        <span className="page-hero-icon"><IconoSistema nombre="administracion" className="h-6 w-6" /></span>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765A10]">Unidad de Planeación</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            {sesion.rol === 'ADMINISTRADOR' ? 'Cuentas, catálogos y ciclos' : 'Catálogos y ciclos'}
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-600">
+            {sesion.rol === 'ADMINISTRADOR'
+              ? 'Alta de cuentas, catálogos, ciclos de acreditación y envío de códigos por correo.'
+              : 'Catálogos institucionales y ciclos de acreditación.'}
+          </p>
+        </div>
+      </header>
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" role="tablist" aria-label="Secciones de administración">
         {sesion.rol === 'ADMINISTRADOR' && (
           <button onClick={() => setTab('cuentas')} className={`rounded px-4 py-2 text-xs font-semibold ${tab === 'cuentas' ? 'bg-[#0B2545] text-white' : 'bg-white text-slate-700 border'}`}>
             Cuentas institucionales
@@ -318,7 +447,7 @@ export default function AdministracionPage() {
           Licenciaturas y ciclos
         </button>
         {sesion.rol === 'ADMINISTRADOR' && (
-          <button onClick={() => setTab('correo')} className={`rounded px-4 py-2 text-xs font-semibold ${tab === 'correo' ? 'bg-[#0B2545] text-white' : 'bg-white text-slate-700 border'}`}>
+          <button onClick={() => { setTab('correo'); void cargarSmtp().catch((err: unknown) => setError(err instanceof Error ? err.message : 'No se pudo cargar el correo.')); }} className={`rounded px-4 py-2 text-xs font-semibold ${tab === 'correo' ? 'bg-[#0B2545] text-white' : 'bg-white text-slate-700 border'}`}>
             Correo y notificaciones
           </button>
         )}
@@ -502,6 +631,129 @@ export default function AdministracionPage() {
       {tab === 'correo' && sesion.rol === 'ADMINISTRADOR' && (
         <div className="space-y-5">
           <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-sm shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-bold text-slate-800">Cuentas remitentes (SMTP)</h2>
+                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
+                  Administra varias cuentas y elige cuál enviará los códigos OTP y todas las notificaciones. Las claves se guardan cifradas y nunca se vuelven a mostrar.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  limpiarFormularioSmtp();
+                  setMostrarFormularioSmtp(true);
+                  setActivarSmtpAlGuardar(!smtp?.activoId);
+                }}
+                disabled={guardandoSmtp}
+                className="rounded bg-[#0B2545] px-4 py-2 text-xs font-semibold text-white hover:bg-[#134074] disabled:opacity-50"
+              >
+                Añadir remitente
+              </button>
+            </div>
+            {smtp && (
+              <p className={`rounded border px-3 py-2 text-xs ${smtp.configurado ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-950'}`} role="status">
+                {smtp.origen === 'interfaz' && 'El remitente activo se administra desde esta página.'}
+                {smtp.origen === 'entorno' && 'No hay un remitente activo en la lista. Se utilizará el respaldo configurado en backend/.env.'}
+                {smtp.origen === 'ninguno' && 'No hay SMTP activo. En desarrollo el código OTP se simula; no se enviarán correos reales.'}
+                {smtp.claveEnEntorno && ' Hay credenciales SMTP de respaldo en el entorno.'}
+              </p>
+            )}
+
+            {smtp?.perfiles.length ? (
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {smtp.perfiles.map((perfil) => (
+                  <li key={perfil.id} className={`rounded-lg border p-4 ${perfil.activo ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="break-all font-semibold text-slate-900">{perfil.remitente}</h3>
+                          {perfil.activo && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">Activo para todo el sistema</span>}
+                          {perfil.seleccionado && perfil.claveIlegible && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">Seleccionado · actualiza la clave</span>}
+                          {!perfil.seleccionado && perfil.claveIlegible && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">Actualizar clave</span>}
+                        </div>
+                        <p className="mt-1 break-all text-xs text-slate-600">Servidor: {perfil.host}:{perfil.puerto} · Usuario: {perfil.usuario}</p>
+                        <p className="mt-1 text-xs text-slate-500">Clave: {perfil.claveGuardada && !perfil.claveIlegible ? 'guardada de forma cifrada' : 'no disponible'}</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {!perfil.seleccionado && (
+                        <button type="button" disabled={guardandoSmtp || perfil.claveIlegible} onClick={() => void activarPerfilSmtp(perfil.id)} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                          Activar remitente
+                        </button>
+                      )}
+                      <button type="button" disabled={guardandoSmtp || perfil.claveIlegible} onClick={() => void probarPerfilSmtp(perfil.id)} className="rounded border border-[#134074] px-3 py-2 text-xs font-semibold text-[#134074] disabled:opacity-50">
+                        Enviar prueba
+                      </button>
+                      <button type="button" disabled={guardandoSmtp} onClick={() => editarPerfilSmtp(perfil)} className="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">
+                        Editar
+                      </button>
+                      <button type="button" disabled={guardandoSmtp} onClick={() => void eliminarPerfilSmtp(perfil.id)} className="rounded border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">
+                        Eliminar
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-600">
+                Aún no hay cuentas SMTP guardadas. Añade una para enviar códigos y notificaciones desde la aplicación.
+              </p>
+            )}
+
+            {mostrarFormularioSmtp && (
+              <form onSubmit={guardarSmtp} className="grid grid-cols-1 gap-3 rounded-lg border border-[#cbd5e1] bg-white p-4 md:grid-cols-2">
+                <div className="md:col-span-2">
+                  <h3 className="font-bold text-slate-800">{editSmtpId ? 'Editar cuenta remitente' : 'Nueva cuenta remitente'}</h3>
+                  <p className="mt-1 text-xs text-slate-600">Para Gmail o Google Workspace suele utilizarse `smtp.gmail.com`, puerto 587 y una contraseña de aplicación autorizada.</p>
+                </div>
+                <label className="text-xs font-semibold text-slate-700">
+                  Servidor SMTP
+                  <input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} required maxLength={255} placeholder="smtp.gmail.com" autoComplete="off" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Puerto
+                  <input type="number" min={1} max={65535} value={smtpPuerto} onChange={(e) => setSmtpPuerto(e.target.value)} required inputMode="numeric" placeholder="587" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Usuario SMTP
+                  <input value={smtpUsuario} onChange={(e) => setSmtpUsuario(e.target.value)} required maxLength={255} autoComplete="off" placeholder="cuenta@pcpuma.acatlan.unam.mx" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Dirección remitente
+                  <input type="email" value={smtpRemitente} onChange={(e) => setSmtpRemitente(e.target.value)} required maxLength={255} placeholder="cuenta@pcpuma.acatlan.unam.mx" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                </label>
+                <label className="text-xs font-semibold text-slate-700 md:col-span-2">
+                  Contraseña de aplicación
+                  <input type="password" value={smtpClave} onChange={(e) => setSmtpClave(e.target.value)} required={!editSmtpId || Boolean(smtp?.perfiles.find((perfil) => perfil.id === editSmtpId)?.claveIlegible)} maxLength={200} autoComplete="new-password" placeholder={editSmtpId ? 'Vacío para conservar la clave actual' : 'No uses la contraseña normal de tu cuenta'} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
+                </label>
+                <label className="flex items-start gap-2 text-xs text-slate-700 md:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={activarSmtpAlGuardar}
+                    disabled={Boolean(editSmtpId && smtp?.activoId === editSmtpId)}
+                    onChange={(e) => setActivarSmtpAlGuardar(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    {editSmtpId && smtp?.activoId === editSmtpId
+                      ? 'Este remitente seguirá activo; activa otra cuenta desde su tarjeta para sustituirlo.'
+                      : 'Activar esta cuenta para enviar OTP, alertas y recordatorios.'}
+                  </span>
+                </label>
+                <div className="flex flex-wrap gap-2 md:col-span-2">
+                  <button type="submit" disabled={guardandoSmtp} className="rounded bg-[#0B2545] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                    {guardandoSmtp ? 'Guardando…' : editSmtpId ? 'Guardar cambios' : 'Añadir cuenta'}
+                  </button>
+                  <button type="button" onClick={limpiarFormularioSmtp} disabled={guardandoSmtp} className="rounded border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+
+          <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-sm shadow-sm">
             <div>
               <h2 className="font-bold text-slate-800">Correo de acceso del Administrador</h2>
               <p className="mt-1 text-xs text-slate-600">
@@ -565,7 +817,7 @@ export default function AdministracionPage() {
             <div>
               <h2 className="font-bold text-slate-800">Prueba de envío SMTP</h2>
               <p className="mt-1 text-xs text-slate-600">
-                Envía un mensaje de prueba a {sesion.email}. El remitente y la contraseña SMTP se configuran únicamente en <code>backend/.env</code>; nunca se guardan en la interfaz.
+                Envía un mensaje de prueba a {sesion.email} con la configuración activa. La clave no se muestra en pantalla.
               </p>
             </div>
             <button type="button" onClick={probarCorreoAdmin} className="rounded bg-[#134074] px-4 py-2 text-xs font-semibold text-white">

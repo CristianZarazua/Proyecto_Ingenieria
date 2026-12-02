@@ -93,7 +93,7 @@ let semanaAvisoSmtp: string | null = null;
 export async function procesarRecordatoriosSemanales(fecha = new Date()): Promise<void> {
   const semana = semanaLocal(fecha);
   if (!semana.esLunesNueve || ultimaSemanaProcesada === semana.lunes || recordatorioEnCurso) return;
-  if (!smtpConfigurado()) {
+  if (!(await smtpConfigurado())) {
     if (semanaAvisoSmtp !== semana.lunes) {
       console.warn('Recordatorios semanales omitidos: configure SMTP para enviarlos.');
       semanaAvisoSmtp = semana.lunes;
