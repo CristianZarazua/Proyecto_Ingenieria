@@ -39,6 +39,10 @@ function normalizarAvance(valor: number | null): number {
   return Math.min(100, Math.max(0, valor ?? 0));
 }
 
+function degradado(color: string): string {
+  return `linear-gradient(105deg, ${color} 0%, color-mix(in srgb, ${color} 76%, white) 72%, ${color} 100%)`;
+}
+
 function clasificarAvance(valor: number | null): EstadoAvance {
   const avance = normalizarAvance(valor);
   if (avance === 100) return 'atendidas';
@@ -257,7 +261,7 @@ export default function ResumenTableroPage() {
         className="grid grid-cols-1 gap-4 xl:grid-cols-2"
         aria-label="Gráficas de seguimiento"
       >
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="chart-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <EncabezadoGrafica titulo="Atención de recomendaciones" descripcion="Clasificación por porcentaje de avance." />
           <GraficaDona
             segmentos={[
@@ -269,7 +273,7 @@ export default function ResumenTableroPage() {
           />
         </article>
 
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="chart-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <EncabezadoGrafica titulo="Estado de los Planes" descripcion="Recomendaciones visibles según su estado de revisión." />
           <div className="mt-5 space-y-4">
             {metricas.planesPorEstado.map((item) => (
@@ -284,7 +288,7 @@ export default function ResumenTableroPage() {
           </div>
         </article>
 
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="chart-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <EncabezadoGrafica titulo="Avance promedio por categoría" descripcion="Promedio de avance entre las recomendaciones de cada categoría." />
           {metricas.progresoPorCategoria.length ? (
             <div className="mt-5 space-y-4">
@@ -302,7 +306,7 @@ export default function ResumenTableroPage() {
           ) : <VacioGrafica />}
         </article>
 
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="chart-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <EncabezadoGrafica titulo="Atención por ciclo" descripcion="Distribución de recomendaciones en los ciclos con más registros." />
           {metricas.avancePorCiclo.length ? (
             <>
@@ -321,9 +325,9 @@ export default function ResumenTableroPage() {
                         <strong className="shrink-0">{total}</strong>
                       </div>
                       <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${grupo.etiqueta}: ${grupo.atendidas} atendidas, ${grupo.proceso} en proceso, ${grupo.sinIniciar} sin iniciar`}>
-                        <span style={{ width: `${(grupo.atendidas / total) * 100}%`, backgroundColor: COLORES_AVANCE.atendidas }} />
-                        <span style={{ width: `${(grupo.proceso / total) * 100}%`, backgroundColor: COLORES_AVANCE.proceso }} />
-                        <span style={{ width: `${(grupo.sinIniciar / total) * 100}%`, backgroundColor: COLORES_AVANCE.sinIniciar }} />
+                        <span className="chart-stack-segment" style={{ width: `${(grupo.atendidas / total) * 100}%`, backgroundImage: degradado(COLORES_AVANCE.atendidas) }} />
+                        <span className="chart-stack-segment" style={{ width: `${(grupo.proceso / total) * 100}%`, backgroundImage: degradado(COLORES_AVANCE.proceso) }} />
+                        <span className="chart-stack-segment" style={{ width: `${(grupo.sinIniciar / total) * 100}%`, backgroundImage: degradado(COLORES_AVANCE.sinIniciar) }} />
                       </div>
                     </div>
                   );
@@ -333,7 +337,7 @@ export default function ResumenTableroPage() {
           ) : <VacioGrafica />}
         </article>
 
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
+        <article className="chart-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
           <EncabezadoGrafica titulo="Fechas de cumplimiento" descripcion="Recomendaciones atendidas y pendientes con base en su fecha límite." />
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <IndicadorPlazo etiqueta="Cumplidas" total={metricas.plazos.cumplidas} color={COLORES_AVANCE.atendidas} />
@@ -404,7 +408,7 @@ function GraficaDona({ segmentos, total }: {
   return (
     <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
       <svg viewBox="0 0 120 120" className="h-40 w-40 shrink-0" role="img" aria-label={`Total de recomendaciones: ${total}`}>
-        <circle className="donut-track" cx="60" cy="60" r={radio} fill="none" stroke="#E2E8F0" strokeWidth="14" />
+        <circle className="donut-track chart-donut-track" cx="60" cy="60" r={radio} fill="none" stroke="#E2E8F0" strokeWidth="14" />
         {total > 0 && segmentos.map((segmento) => {
           const longitud = (segmento.total / total) * circunferencia;
           const desplazamiento = recorrido;
@@ -412,6 +416,7 @@ function GraficaDona({ segmentos, total }: {
           return (
             <circle
               key={segmento.etiqueta}
+              className="chart-donut-segment"
               cx="60"
               cy="60"
               r={radio}
@@ -454,8 +459,8 @@ function Barra({ etiqueta, valor, maximo, color, sufijo = '' }: {
         <span className="min-w-0 break-words">{etiqueta}</span>
         <strong className="shrink-0">{valor}{sufijo}</strong>
       </div>
-      <div className="h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${etiqueta}: ${valor}${sufijo}`}>
-        <div className="h-full rounded-full transition-[width]" style={{ width: `${ancho}%`, backgroundColor: color }} />
+      <div className="chart-bar-track" role="img" aria-label={`${etiqueta}: ${valor}${sufijo}`}>
+        <div className="chart-bar-fill" style={{ width: `${ancho}%`, backgroundImage: degradado(color) }} />
       </div>
     </div>
   );
