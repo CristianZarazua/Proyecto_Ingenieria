@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { apiSistema, ConfiguracionSmtp } from '@/servicios/apiSistema';
+import { apiSistema, ResumenCuentasGoogle } from '@/servicios/apiSistema';
 import IconoSistema from '@/componentes/IconoSistema';
 import {
   Usuario,
@@ -12,7 +12,8 @@ import {
   TipoCuenta,
 } from '@/tipos/sistema';
 
-type RolCuentaGestionada = Extract<RolUsuario, 'JEFATURA' | 'PLANEADOR'>;
+type RolCuentaGestionada = RolUsuario;
+type RolAltaLote = Exclude<RolUsuario, 'ADMINISTRADOR'>;
 
 export default function AdministracionPage() {
   const [sesion, setSesion] = useState<Usuario | null>(null);
@@ -30,16 +31,8 @@ export default function AdministracionPage() {
   const [codigoCambioCorreo, setCodigoCambioCorreo] = useState('');
   const [esperandoCodigoCorreo, setEsperandoCodigoCorreo] = useState(false);
   const [codigoCambioSimulado, setCodigoCambioSimulado] = useState<string | null>(null);
-  const [smtp, setSmtp] = useState<ConfiguracionSmtp | null>(null);
-  const [smtpHost, setSmtpHost] = useState('');
-  const [smtpPuerto, setSmtpPuerto] = useState('587');
-  const [smtpUsuario, setSmtpUsuario] = useState('');
-  const [smtpRemitente, setSmtpRemitente] = useState('');
-  const [smtpClave, setSmtpClave] = useState('');
-  const [editSmtpId, setEditSmtpId] = useState<number | null>(null);
-  const [activarSmtpAlGuardar, setActivarSmtpAlGuardar] = useState(true);
-  const [mostrarFormularioSmtp, setMostrarFormularioSmtp] = useState(false);
-  const [guardandoSmtp, setGuardandoSmtp] = useState(false);
+  const [googleMail, setGoogleMail] = useState<ResumenCuentasGoogle | null>(null);
+  const [guardandoGoogle, setGuardandoGoogle] = useState(false);
 
   // Formulario de cuentas
   const [editUsuarioId, setEditUsuarioId] = useState<number | null>(null);
@@ -50,7 +43,7 @@ export default function AdministracionPage() {
   const [licUsr, setLicUsr] = useState<number>(1);
   const [activoUsr, setActivoUsr] = useState<boolean>(true);
   const [correosLote, setCorreosLote] = useState('');
-  const [rolLote, setRolLote] = useState<RolCuentaGestionada>('JEFATURA');
+  const [rolLote, setRolLote] = useState<RolAltaLote>('JEFATURA');
   const [tipoCuentaLote, setTipoCuentaLote] = useState<TipoCuenta>('TITULAR');
   const [licLote, setLicLote] = useState<number>(1);
 
@@ -105,6 +98,32 @@ export default function AdministracionPage() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!sesion || sesion.rol !== 'ADMINISTRADOR') return;
+    const parametros = new URLSearchParams(window.location.search);
+    const estado = parametros.get('correoGoogle');
+    if (!estado) return;
+
+    parametros.delete('correoGoogle');
+    const consultaLimpia = parametros.toString();
+    const urlLimpia = `${window.location.pathname}${consultaLimpia ? `?${consultaLimpia}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', urlLimpia);
+    if (estado === 'conectado') {
+      void apiSistema.obtenerCuentasGoogle().then((cuentas) => {
+        setGoogleMail(cuentas);
+        setMensaje('La cuenta Google se conectó correctamente.');
+      }).catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'La cuenta se conectó, pero no se pudo actualizar la lista.');
+      });
+    } else if (estado === 'cancelado') {
+      void Promise.resolve().then(() => setError('Se canceló la autorización de Google.'));
+    } else {
+      void Promise.resolve().then(() => {
+        setError('No se pudo completar la autorización de Google. Revisa la configuración OAuth y vuelve a intentarlo.');
+      });
+    }
+  }, [sesion]);
+
   if (!sesion) return null;
   if (sesion.rol !== 'ADMINISTRADOR' && sesion.rol !== 'PLANEADOR') {
     return (
@@ -149,7 +168,7 @@ export default function AdministracionPage() {
   };
 
   const iniciarEdicionUsuario = (u: Usuario) => {
-    if (u.rol === 'ADMINISTRADOR') return;
+    if (u.id === sesion?.id) return;
     setEditUsuarioId(u.id);
     setNombreUsr(u.nombre);
     setEmailUsr(u.email);
@@ -181,107 +200,69 @@ export default function AdministracionPage() {
     }
   };
 
-  const cargarSmtp = async () => {
-    setSmtp(await apiSistema.obtenerConfiguracionSmtp());
+  const cargarCuentasGoogle = async () => {
+    setGoogleMail(await apiSistema.obtenerCuentasGoogle());
   };
 
-  const limpiarFormularioSmtp = () => {
-    setEditSmtpId(null);
-    setSmtpHost('');
-    setSmtpPuerto('587');
-    setSmtpUsuario('');
-    setSmtpRemitente('');
-    setSmtpClave('');
-    setActivarSmtpAlGuardar(!smtp?.activoId);
-    setMostrarFormularioSmtp(false);
-  };
-
-  const editarPerfilSmtp = (perfil: NonNullable<ConfiguracionSmtp['perfiles']>[number]) => {
-    setEditSmtpId(perfil.id);
-    setSmtpHost(perfil.host);
-    setSmtpPuerto(String(perfil.puerto));
-    setSmtpUsuario(perfil.usuario);
-    setSmtpRemitente(perfil.remitente);
-    setSmtpClave('');
-    setActivarSmtpAlGuardar(perfil.seleccionado);
-    setMostrarFormularioSmtp(true);
+  const conectarCuentaGoogle = async () => {
     setError('');
     setMensaje('');
-  };
-
-  const guardarSmtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setMensaje('');
-    setGuardandoSmtp(true);
+    setGuardandoGoogle(true);
     try {
-      const datos = {
-        host: smtpHost,
-        puerto: Number(smtpPuerto),
-        usuario: smtpUsuario,
-        remitente: smtpRemitente,
-        clave: smtpClave || undefined,
-        activo: activarSmtpAlGuardar,
-      };
-      const resultado = editSmtpId
-        ? await apiSistema.editarConfiguracionSmtp(editSmtpId, datos)
-        : await apiSistema.crearConfiguracionSmtp({
-          ...datos,
-          clave: smtpClave,
-        });
-      setSmtp(resultado);
-      limpiarFormularioSmtp();
-      setMensaje(resultado.mensaje);
+      const { url } = await apiSistema.iniciarConexionGoogle();
+      window.location.assign(url);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar la configuración SMTP.');
-    } finally {
-      setGuardandoSmtp(false);
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar la autorización de Google.');
+      setGuardandoGoogle(false);
     }
   };
 
-  const activarPerfilSmtp = async (id: number) => {
+  const activarCuentaGoogle = async (id: number) => {
     setError('');
     setMensaje('');
-    setGuardandoSmtp(true);
+    setGuardandoGoogle(true);
     try {
-      const resultado = await apiSistema.activarConfiguracionSmtp(id);
-      setSmtp(resultado);
+      const resultado = await apiSistema.activarCuentaGoogle(id);
+      setGoogleMail(resultado);
       setMensaje(resultado.mensaje);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'No se pudo activar la cuenta SMTP.');
+      setError(err instanceof Error ? err.message : 'No se pudo activar la cuenta Google.');
     } finally {
-      setGuardandoSmtp(false);
+      setGuardandoGoogle(false);
     }
   };
 
-  const eliminarPerfilSmtp = async (id: number) => {
-    if (!window.confirm('¿Eliminar esta cuenta SMTP? Si está activa, el sistema usará otra cuenta activa o el respaldo del archivo .env.')) return;
+  const desconectarCuentaGoogle = async (id: number, correo: string) => {
+    const activa = googleMail?.activaId === id;
+    const detalle = activa
+      ? ' Es la cuenta activa; los correos del sistema dejarán de enviarse hasta conectar y activar otra.'
+      : '';
+    if (!window.confirm(`¿Revocar el acceso de Google de ${correo}?${detalle}`)) return;
     setError('');
     setMensaje('');
-    setGuardandoSmtp(true);
+    setGuardandoGoogle(true);
     try {
-      const resultado = await apiSistema.eliminarConfiguracionSmtp(id);
-      setSmtp(resultado);
-      if (editSmtpId === id) limpiarFormularioSmtp();
+      const resultado = await apiSistema.desconectarCuentaGoogle(id);
+      setGoogleMail(resultado);
       setMensaje(resultado.mensaje);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar la cuenta SMTP.');
+      setError(err instanceof Error ? err.message : 'No se pudo desconectar la cuenta Google.');
     } finally {
-      setGuardandoSmtp(false);
+      setGuardandoGoogle(false);
     }
   };
 
-  const probarPerfilSmtp = async (id: number) => {
+  const probarCuentaGoogle = async (id: number) => {
     setError('');
     setMensaje('');
-    setGuardandoSmtp(true);
+    setGuardandoGoogle(true);
     try {
-      const resultado = await apiSistema.probarConfiguracionSmtp(id);
+      const resultado = await apiSistema.probarCuentaGoogle(id);
       setMensaje(resultado.mensaje);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'No se pudo probar la cuenta SMTP.');
+      setError(err instanceof Error ? err.message : 'No se pudo probar la cuenta Google.');
     } finally {
-      setGuardandoSmtp(false);
+      setGuardandoGoogle(false);
     }
   };
 
@@ -447,7 +428,10 @@ export default function AdministracionPage() {
           Licenciaturas y ciclos
         </button>
         {sesion.rol === 'ADMINISTRADOR' && (
-          <button onClick={() => { setTab('correo'); void cargarSmtp().catch((err: unknown) => setError(err instanceof Error ? err.message : 'No se pudo cargar el correo.')); }} className={`rounded px-4 py-2 text-xs font-semibold ${tab === 'correo' ? 'bg-[#0B2545] text-white' : 'bg-white text-slate-700 border'}`}>
+          <button onClick={() => {
+            setTab('correo');
+            void cargarCuentasGoogle().catch((err: unknown) => setError(err instanceof Error ? err.message : 'No se pudieron cargar las cuentas Google.'));
+          }} className={`rounded px-4 py-2 text-xs font-semibold ${tab === 'correo' ? 'bg-[#0B2545] text-white' : 'bg-white text-slate-700 border'}`}>
             Correo y notificaciones
           </button>
         )}
@@ -490,17 +474,35 @@ export default function AdministracionPage() {
               <>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <input type="text" maxLength={150} placeholder="Nombre completo" required value={nombreUsr} onChange={(e) => setNombreUsr(e.target.value)} className="rounded border border-slate-300 px-3 py-2" />
-                  <input type="email" maxLength={150} placeholder="correo@pcpuma.acatlan.unam.mx" required value={emailUsr} onChange={(e) => setEmailUsr(e.target.value)} className="rounded border border-slate-300 px-3 py-2" />
+                  <input
+                    type="email"
+                    maxLength={150}
+                    placeholder="correo@pcpuma.acatlan.unam.mx"
+                    required
+                    value={emailUsr}
+                    onChange={(e) => setEmailUsr(e.target.value)}
+                    disabled={Boolean(editUsuarioId && (
+                      usuarios.find((u) => u.id === editUsuarioId)?.rol === 'ADMINISTRADOR' ||
+                      rolUsr === 'ADMINISTRADOR'
+                    ))}
+                    className="rounded border border-slate-300 px-3 py-2 disabled:bg-slate-100 disabled:text-slate-500"
+                  />
                   <select value={rolUsr} onChange={(e) => {
-                    const rol = e.target.value;
-                    if (rol !== 'JEFATURA' && rol !== 'PLANEADOR') return;
+                    const rol = e.target.value as RolUsuario;
                     setRolUsr(rol);
-                    if (rol === 'PLANEADOR') setTipoCuentaUsr('ADMIN');
+                    if (rol !== 'JEFATURA') setTipoCuentaUsr('ADMIN');
                     else if (tipoCuentaUsr === 'ADMIN') setTipoCuentaUsr('TITULAR');
                   }} className="rounded border border-slate-300 px-3 py-2">
+                    <option value="ADMINISTRADOR">Rol: Administrador</option>
                     <option value="JEFATURA">Rol: Jefatura</option>
                     <option value="PLANEADOR">Rol: Planeador</option>
                   </select>
+
+                  {rolUsr === 'ADMINISTRADOR' && (
+                    <p className="text-xs text-slate-600 md:col-span-3">
+                      El correo de Administrador solo puede cambiarse mediante el proceso de verificación disponible en la pestaña de correo.
+                    </p>
+                  )}
 
                   {rolUsr === 'JEFATURA' && (
                     <>
@@ -609,8 +611,8 @@ export default function AdministracionPage() {
                       </span>
                     </td>
                     <td className="p-3 space-x-2">
-                      {u.rol === 'ADMINISTRADOR' ? (
-                        <span className="text-slate-500">Cuenta protegida</span>
+                      {u.id === sesion.id ? (
+                        <span className="text-slate-500">Tu cuenta (protegida)</span>
                       ) : (
                         <>
                           <button onClick={() => iniciarEdicionUsuario(u)} className="text-[#134074] font-semibold hover:underline">Editar</button>
@@ -633,63 +635,86 @@ export default function AdministracionPage() {
           <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-sm shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-bold text-slate-800">Cuentas remitentes (SMTP)</h2>
+                <h2 className="font-bold text-slate-800">Cuentas remitentes de Google</h2>
                 <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
-                  Administra varias cuentas y elige cuál enviará los códigos OTP y todas las notificaciones. Las claves se guardan cifradas y nunca se vuelven a mostrar.
+                  Autoriza una cuenta de Google para enviar códigos OTP, alertas y recordatorios. La autorización se concede en Google; el sistema no solicita ni guarda la contraseña de la cuenta.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  limpiarFormularioSmtp();
-                  setMostrarFormularioSmtp(true);
-                  setActivarSmtpAlGuardar(!smtp?.activoId);
-                }}
-                disabled={guardandoSmtp}
-                className="rounded bg-[#0B2545] px-4 py-2 text-xs font-semibold text-white hover:bg-[#134074] disabled:opacity-50"
+                onClick={() => void conectarCuentaGoogle()}
+                disabled={guardandoGoogle || !googleMail?.oauthDisponible}
+                className="rounded bg-[#0B2545] px-4 py-2 text-xs font-semibold text-white hover:bg-[#134074] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Añadir remitente
+                {guardandoGoogle ? 'Conectando…' : 'Conectar cuenta Google'}
               </button>
             </div>
-            {smtp && (
-              <p className={`rounded border px-3 py-2 text-xs ${smtp.configurado ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-950'}`} role="status">
-                {smtp.origen === 'interfaz' && 'El remitente activo se administra desde esta página.'}
-                {smtp.origen === 'entorno' && 'No hay un remitente activo en la lista. Se utilizará el respaldo configurado en backend/.env.'}
-                {smtp.origen === 'ninguno' && 'No hay SMTP activo. En desarrollo el código OTP se simula; no se enviarán correos reales.'}
-                {smtp.claveEnEntorno && ' Hay credenciales SMTP de respaldo en el entorno.'}
+
+            {googleMail && (
+              <p
+                className={`rounded border px-3 py-2 text-xs ${
+                  googleMail.oauthDisponible
+                    ? 'border-sky-200 bg-sky-50 text-sky-950'
+                    : 'border-amber-200 bg-amber-50 text-amber-950'
+                }`}
+                role="status"
+              >
+                {googleMail.oauthDisponible
+                  ? 'Autoriza la cuenta que deseas usar como remitente y acepta el permiso limitado de envío de Gmail.'
+                  : 'Falta configurar GOOGLE_OAUTH_CLIENT_ID y GOOGLE_OAUTH_CLIENT_SECRET en backend/.env.'}
               </p>
             )}
 
-            {smtp?.perfiles.length ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-700">
+              En Google Cloud habilita Gmail API, configura la pantalla de consentimiento y registra como URI de redirección
+              <code className="mx-1 rounded bg-white px-1.5 py-0.5">http://localhost:3000/api/admin/correo/google/callback</code>
+              para desarrollo. En producción, registra la misma ruta bajo el dominio público de la aplicación.
+            </div>
+
+            {googleMail?.cuentas.length ? (
               <ul className="grid gap-3 lg:grid-cols-2">
-                {smtp.perfiles.map((perfil) => (
-                  <li key={perfil.id} className={`rounded-lg border p-4 ${perfil.activo ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'}`}>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="break-all font-semibold text-slate-900">{perfil.remitente}</h3>
-                          {perfil.activo && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">Activo para todo el sistema</span>}
-                          {perfil.seleccionado && perfil.claveIlegible && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">Seleccionado · actualiza la clave</span>}
-                          {!perfil.seleccionado && perfil.claveIlegible && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">Actualizar clave</span>}
-                        </div>
-                        <p className="mt-1 break-all text-xs text-slate-600">Servidor: {perfil.host}:{perfil.puerto} · Usuario: {perfil.usuario}</p>
-                        <p className="mt-1 text-xs text-slate-500">Clave: {perfil.claveGuardada && !perfil.claveIlegible ? 'guardada de forma cifrada' : 'no disponible'}</p>
-                      </div>
+                {googleMail.cuentas.map((cuenta) => (
+                  <li
+                    key={cuenta.id}
+                    className={`rounded-lg border p-4 ${
+                      cuenta.activa ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="break-all font-semibold text-slate-900">{cuenta.correo}</h3>
+                      {cuenta.activa && (
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                          Remitente activo
+                        </span>
+                      )}
                     </div>
+                    <p className="mt-2 text-xs text-slate-600">Conectada: {cuenta.conectadaEn}</p>
                     <div className="mt-4 flex flex-wrap gap-2">
-                      {!perfil.seleccionado && (
-                        <button type="button" disabled={guardandoSmtp || perfil.claveIlegible} onClick={() => void activarPerfilSmtp(perfil.id)} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                          Activar remitente
+                      {!cuenta.activa && (
+                        <button
+                          type="button"
+                          disabled={guardandoGoogle}
+                          onClick={() => void activarCuentaGoogle(cuenta.id)}
+                          className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          Usar como remitente
                         </button>
                       )}
-                      <button type="button" disabled={guardandoSmtp || perfil.claveIlegible} onClick={() => void probarPerfilSmtp(perfil.id)} className="rounded border border-[#134074] px-3 py-2 text-xs font-semibold text-[#134074] disabled:opacity-50">
+                      <button
+                        type="button"
+                        disabled={guardandoGoogle}
+                        onClick={() => void probarCuentaGoogle(cuenta.id)}
+                        className="rounded border border-[#134074] px-3 py-2 text-xs font-semibold text-[#134074] disabled:opacity-50"
+                      >
                         Enviar prueba
                       </button>
-                      <button type="button" disabled={guardandoSmtp} onClick={() => editarPerfilSmtp(perfil)} className="rounded border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">
-                        Editar
-                      </button>
-                      <button type="button" disabled={guardandoSmtp} onClick={() => void eliminarPerfilSmtp(perfil.id)} className="rounded border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">
-                        Eliminar
+                      <button
+                        type="button"
+                        disabled={guardandoGoogle}
+                        onClick={() => void desconectarCuentaGoogle(cuenta.id, cuenta.correo)}
+                        className="rounded border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50"
+                      >
+                        Revocar y desconectar
                       </button>
                     </div>
                   </li>
@@ -697,59 +722,10 @@ export default function AdministracionPage() {
               </ul>
             ) : (
               <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-600">
-                Aún no hay cuentas SMTP guardadas. Añade una para enviar códigos y notificaciones desde la aplicación.
+                {googleMail
+                  ? 'Aún no hay cuentas Google conectadas. Autoriza una para enviar correos reales desde el sistema.'
+                  : 'Cargando cuentas autorizadas…'}
               </p>
-            )}
-
-            {mostrarFormularioSmtp && (
-              <form onSubmit={guardarSmtp} className="grid grid-cols-1 gap-3 rounded-lg border border-[#cbd5e1] bg-white p-4 md:grid-cols-2">
-                <div className="md:col-span-2">
-                  <h3 className="font-bold text-slate-800">{editSmtpId ? 'Editar cuenta remitente' : 'Nueva cuenta remitente'}</h3>
-                  <p className="mt-1 text-xs text-slate-600">Para Gmail o Google Workspace suele utilizarse `smtp.gmail.com`, puerto 587 y una contraseña de aplicación autorizada.</p>
-                </div>
-                <label className="text-xs font-semibold text-slate-700">
-                  Servidor SMTP
-                  <input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} required maxLength={255} placeholder="smtp.gmail.com" autoComplete="off" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
-                </label>
-                <label className="text-xs font-semibold text-slate-700">
-                  Puerto
-                  <input type="number" min={1} max={65535} value={smtpPuerto} onChange={(e) => setSmtpPuerto(e.target.value)} required inputMode="numeric" placeholder="587" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
-                </label>
-                <label className="text-xs font-semibold text-slate-700">
-                  Usuario SMTP
-                  <input value={smtpUsuario} onChange={(e) => setSmtpUsuario(e.target.value)} required maxLength={255} autoComplete="off" placeholder="cuenta@pcpuma.acatlan.unam.mx" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
-                </label>
-                <label className="text-xs font-semibold text-slate-700">
-                  Dirección remitente
-                  <input type="email" value={smtpRemitente} onChange={(e) => setSmtpRemitente(e.target.value)} required maxLength={255} placeholder="cuenta@pcpuma.acatlan.unam.mx" className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
-                </label>
-                <label className="text-xs font-semibold text-slate-700 md:col-span-2">
-                  Contraseña de aplicación
-                  <input type="password" value={smtpClave} onChange={(e) => setSmtpClave(e.target.value)} required={!editSmtpId || Boolean(smtp?.perfiles.find((perfil) => perfil.id === editSmtpId)?.claveIlegible)} maxLength={200} autoComplete="new-password" placeholder={editSmtpId ? 'Vacío para conservar la clave actual' : 'No uses la contraseña normal de tu cuenta'} className="mt-1 w-full rounded border border-slate-300 px-3 py-2 font-normal" />
-                </label>
-                <label className="flex items-start gap-2 text-xs text-slate-700 md:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={activarSmtpAlGuardar}
-                    disabled={Boolean(editSmtpId && smtp?.activoId === editSmtpId)}
-                    onChange={(e) => setActivarSmtpAlGuardar(e.target.checked)}
-                    className="mt-0.5"
-                  />
-                  <span>
-                    {editSmtpId && smtp?.activoId === editSmtpId
-                      ? 'Este remitente seguirá activo; activa otra cuenta desde su tarjeta para sustituirlo.'
-                      : 'Activar esta cuenta para enviar OTP, alertas y recordatorios.'}
-                  </span>
-                </label>
-                <div className="flex flex-wrap gap-2 md:col-span-2">
-                  <button type="submit" disabled={guardandoSmtp} className="rounded bg-[#0B2545] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                    {guardandoSmtp ? 'Guardando…' : editSmtpId ? 'Guardar cambios' : 'Añadir cuenta'}
-                  </button>
-                  <button type="button" onClick={limpiarFormularioSmtp} disabled={guardandoSmtp} className="rounded border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">
-                    Cancelar
-                  </button>
-                </div>
-              </form>
             )}
           </section>
 
@@ -780,7 +756,7 @@ export default function AdministracionPage() {
                 <p className="text-xs text-slate-600">Ingresa el código de 6 dígitos enviado a {correoNuevoAdmin}.</p>
                 {codigoCambioSimulado && (
                   <p className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
-                    Modo local sin SMTP: código de prueba <strong className="font-mono">{codigoCambioSimulado}</strong>
+                    Modo local sin cuenta Google activa: código de prueba <strong className="font-mono">{codigoCambioSimulado}</strong>
                   </p>
                 )}
                 <div className="flex flex-col gap-3 sm:flex-row">
@@ -815,9 +791,9 @@ export default function AdministracionPage() {
 
           <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-5 text-sm shadow-sm">
             <div>
-              <h2 className="font-bold text-slate-800">Prueba de envío SMTP</h2>
+              <h2 className="font-bold text-slate-800">Prueba de envío desde la cuenta activa</h2>
               <p className="mt-1 text-xs text-slate-600">
-                Envía un mensaje de prueba a {sesion.email} con la configuración activa. La clave no se muestra en pantalla.
+                Envía un mensaje de prueba a {sesion.email} desde el remitente Google activo.
               </p>
             </div>
             <button type="button" onClick={probarCorreoAdmin} className="rounded bg-[#134074] px-4 py-2 text-xs font-semibold text-white">

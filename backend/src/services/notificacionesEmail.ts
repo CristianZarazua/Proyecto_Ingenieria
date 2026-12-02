@@ -1,6 +1,6 @@
 import { RowDataPacket } from 'mysql2';
 import { pool } from '../config/db.js';
-import { enviarCorreo, smtpConfigurado } from '../config/mailer.js';
+import { correoConfigurado, enviarCorreo } from '../config/mailer.js';
 
 interface CorreoRow extends RowDataPacket {
   id: number;
@@ -88,15 +88,15 @@ function semanaLocal(fecha: Date): { esLunesNueve: boolean; lunes: string } {
 
 let ultimaSemanaProcesada: string | null = null;
 let recordatorioEnCurso = false;
-let semanaAvisoSmtp: string | null = null;
+let semanaAvisoCorreo: string | null = null;
 
 export async function procesarRecordatoriosSemanales(fecha = new Date()): Promise<void> {
   const semana = semanaLocal(fecha);
   if (!semana.esLunesNueve || ultimaSemanaProcesada === semana.lunes || recordatorioEnCurso) return;
-  if (!(await smtpConfigurado())) {
-    if (semanaAvisoSmtp !== semana.lunes) {
-      console.warn('Recordatorios semanales omitidos: configure SMTP para enviarlos.');
-      semanaAvisoSmtp = semana.lunes;
+  if (!(await correoConfigurado())) {
+    if (semanaAvisoCorreo !== semana.lunes) {
+      console.warn('Recordatorios semanales omitidos: conecte una cuenta Google para enviarlos.');
+      semanaAvisoCorreo = semana.lunes;
     }
     return;
   }
@@ -144,7 +144,7 @@ export async function procesarRecordatoriosSemanales(fecha = new Date()): Promis
           'Resumen semanal de pendientes - Seguimiento a la Mejora Continua',
           texto
         );
-        if (!enviado) throw new Error('SMTP no envió el recordatorio.');
+        if (!enviado) throw new Error('Google no envió el recordatorio.');
         await pool.query(
           'INSERT INTO recordatorios_semanales (usuario_id,semana) VALUES (?,?)',
           [usuario.id, semana.lunes]

@@ -37,20 +37,24 @@ la raíz, en este orden:
 sudo mariadb < base-de-datos/migracion_informes_borradores_evidencias.sql
 sudo mariadb < base-de-datos/migracion_rol_planeador.sql
 sudo mariadb < base-de-datos/migracion_notificaciones_correo.sql
-sudo mariadb < base-de-datos/migracion_configuracion_smtp.sql
+sudo mariadb < base-de-datos/migracion_cuentas_google.sql
 ```
 
-Las migraciones son aditivas; no reemplazan el esquema completo. La migración
-SMTP crea el almacenamiento de varios remitentes y, si existe, copia la
-configuración SMTP anterior de una sola cuenta. Mantén una copia de seguridad
-antes de aplicarlas.
+Las migraciones listadas son aditivas; no reemplazan el esquema completo. La
+aplicación actual envía exclusivamente con Google OAuth. La migración
+`migracion_cuentas_google.sql` crea las tablas de autorización y selección del
+remitente sin borrar configuraciones SMTP previas. La migración
+`migracion_configuracion_smtp.sql` se conserva solo para instalaciones que
+necesiten copiar datos SMTP heredados; no es necesaria para el correo de la
+versión actual. Mantén una copia de seguridad antes de aplicar migraciones.
 
 ## Datos de demostración
 
 `semilla_sprint1.sql` crea cuentas y registros de ejemplo para desarrollo. En
 modo de desarrollo, el Administrador puede ingresar sin OTP por defecto; las
 otras cuentas necesitan un código de correo o el código simulado local cuando
-SMTP no está configurado. No uses las cuentas de demostración en producción.
+no hay una cuenta Google activa. No uses las cuentas de demostración en
+producción.
 
 ## Entidades principales
 
@@ -59,8 +63,10 @@ SMTP no está configurado. No uses las cuentas de demostración en producción.
 - `recomendaciones_plan` y `borradores_plan`: Planes y capturas privadas.
 - `seguimiento_recomendaciones` y `evidencias_recomendacion`: avances,
   observaciones y evidencias.
-- `configuraciones_smtp` y `configuracion_smtp_activa`: perfiles remitentes y
-  selección de la cuenta activa.
+- `cuentas_google` y `configuracion_google_activa`: tokens OAuth cifrados y
+  selección del remitente Google.
+- `configuraciones_smtp` y `configuracion_smtp_activa`: datos heredados de
+  versiones anteriores; no se usan para enviar correos en la aplicación actual.
 
 Los archivos PDF se guardan fuera de la base de datos, en la ruta indicada por
 `EVIDENCE_STORAGE_DIR`.

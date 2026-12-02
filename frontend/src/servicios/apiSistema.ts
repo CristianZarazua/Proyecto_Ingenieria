@@ -17,25 +17,17 @@ import {
 const KEY_TOKEN = 'smc_token_v1';
 const KEY_USUARIO = 'smc_usuario_v1';
 
-export interface ConfiguracionSmtp {
-  perfiles: PerfilSmtp[];
-  activoId: number | null;
-  origen: 'interfaz' | 'entorno' | 'ninguno';
-  configurado: boolean;
-  claveEnEntorno: boolean;
+export interface ResumenCuentasGoogle {
+  cuentas: CuentaGoogle[];
+  activaId: number | null;
+  oauthDisponible: boolean;
 }
 
-export interface PerfilSmtp {
+export interface CuentaGoogle {
   id: number;
-  host: string;
-  puerto: number;
-  usuario: string;
-  remitente: string;
-  seleccionado: boolean;
-  activo: boolean;
-  claveGuardada: boolean;
-  claveIlegible: boolean;
-  actualizadoEn: string;
+  correo: string;
+  activa: boolean;
+  conectadaEn: string;
 }
 
 async function peticion<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
@@ -140,49 +132,31 @@ export const apiSistema = {
     return peticion('/admin/correo/prueba', { method: 'POST' });
   },
 
-  obtenerConfiguracionSmtp(): Promise<ConfiguracionSmtp> {
-    return peticion<ConfiguracionSmtp>('/admin/correo/smtp');
+  obtenerCuentasGoogle(): Promise<ResumenCuentasGoogle> {
+    return peticion<ResumenCuentasGoogle>('/admin/correo/google/cuentas');
   },
 
-  crearConfiguracionSmtp(datos: {
-    host: string;
-    puerto: number;
-    usuario: string;
-    remitente: string;
-    clave: string;
-    activo: boolean;
-  }): Promise<ConfiguracionSmtp & { mensaje: string }> {
-    return peticion('/admin/correo/smtp', { method: 'POST', body: JSON.stringify(datos) });
+  iniciarConexionGoogle(): Promise<{ url: string }> {
+    return peticion('/admin/correo/google/conectar', { method: 'POST' });
   },
 
-  editarConfiguracionSmtp(id: number, datos: {
-    host: string;
-    puerto: number;
-    usuario: string;
-    remitente: string;
-    clave?: string;
-    activo: boolean;
-  }): Promise<ConfiguracionSmtp & { mensaje: string }> {
-    return peticion(`/admin/correo/smtp/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
+  activarCuentaGoogle(id: number): Promise<ResumenCuentasGoogle & { mensaje: string }> {
+    return peticion(`/admin/correo/google/cuentas/${id}/activar`, { method: 'PATCH' });
   },
 
-  activarConfiguracionSmtp(id: number): Promise<ConfiguracionSmtp & { mensaje: string }> {
-    return peticion(`/admin/correo/smtp/${id}/activar`, { method: 'PATCH' });
+  desconectarCuentaGoogle(id: number): Promise<ResumenCuentasGoogle & { mensaje: string }> {
+    return peticion(`/admin/correo/google/cuentas/${id}`, { method: 'DELETE' });
   },
 
-  eliminarConfiguracionSmtp(id: number): Promise<ConfiguracionSmtp & { mensaje: string }> {
-    return peticion(`/admin/correo/smtp/${id}`, { method: 'DELETE' });
-  },
-
-  probarConfiguracionSmtp(id: number): Promise<{ mensaje: string }> {
-    return peticion(`/admin/correo/smtp/${id}/prueba`, { method: 'POST' });
+  probarCuentaGoogle(id: number): Promise<{ mensaje: string }> {
+    return peticion(`/admin/correo/google/cuentas/${id}/prueba`, { method: 'POST' });
   },
 
   obtenerUsuarios(): Promise<Usuario[]> {
     return peticion<Usuario[]>('/usuarios');
   },
 
-  crearUsuario(datos: { nombre: string; email: string; rol: Exclude<RolUsuario, 'ADMINISTRADOR'>; tipoCuenta: TipoCuenta; licenciaturaId: number | null }) {
+  crearUsuario(datos: { nombre: string; email: string; rol: RolUsuario; tipoCuenta: TipoCuenta; licenciaturaId: number | null }) {
     return peticion('/usuarios', { method: 'POST', body: JSON.stringify(datos) });
   },
 
@@ -195,7 +169,7 @@ export const apiSistema = {
     return peticion('/usuarios/lote', { method: 'POST', body: JSON.stringify(datos) });
   },
 
-  editarUsuario(id: number, datos: { nombre: string; email: string; rol: Exclude<RolUsuario, 'ADMINISTRADOR'>; tipoCuenta: TipoCuenta; licenciaturaId: number | null; activo: boolean }) {
+  editarUsuario(id: number, datos: { nombre: string; email: string; rol: RolUsuario; tipoCuenta: TipoCuenta; licenciaturaId: number | null; activo: boolean }) {
     return peticion(`/usuarios/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
   },
 

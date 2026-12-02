@@ -33,6 +33,28 @@ body {
     linear-gradient(165deg, #071930 0%, #0b2545 48%, #134074 100%);
 }
 
+.login-gradiente-bola {
+  position: fixed;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: clamp(12rem, 27vw, 22rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgb(255 255 255 / 82%) 0%,
+    rgb(212 175 55 / 64%) 18%,
+    rgb(19 64 116 / 76%) 48%,
+    rgb(19 64 116 / 0%) 72%
+  );
+  filter: blur(12px);
+  opacity: 0.72;
+  pointer-events: none;
+  will-change: transform;
+  animation: login-gradiente-rebote 18s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
 .sidebar-unam-animada {
   background:
     linear-gradient(180deg, rgba(212, 175, 55, 0.95), rgba(212, 175, 55, 0.95)) top / 100% 3px no-repeat,
@@ -179,10 +201,33 @@ body {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+@keyframes login-gradiente-rebote {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.94); }
+  23% { transform: translate3d(calc(100vw - 100%), 0, 0) scale(1); }
+  26% {
+    transform: translate3d(calc(100vw - 100%), 0, 0) scale(0.84, 1.12);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1.2);
+  }
+  29% { transform: translate3d(calc(100vw - 100%), 0, 0) scale(1.04, 0.96); }
+  48% { transform: translate3d(calc(100vw - 100%), calc(100vh - 100%), 0) scale(1); }
+  51% {
+    transform: translate3d(calc(100vw - 100%), calc(100vh - 100%), 0) scale(1.12, 0.84);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1.2);
+  }
+  54% { transform: translate3d(calc(100vw - 100%), calc(100vh - 100%), 0) scale(0.96, 1.04); }
+  73% { transform: translate3d(0, calc(100vh - 100%), 0) scale(1); }
+  76% {
+    transform: translate3d(0, calc(100vh - 100%), 0) scale(0.84, 1.12);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.25, 1.2);
+  }
+  79% { transform: translate3d(0, calc(100vh - 100%), 0) scale(1.04, 0.96); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aparecer,
   .icono-entrada,
   .fondo-unam-animado,
+  .login-gradiente-bola,
   .sidebar-unam-animada,
   .chart-bar-fill,
   .chart-stack-segment,

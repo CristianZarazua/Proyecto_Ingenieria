@@ -58,8 +58,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="fondo-unam-animado flex min-h-screen flex-col justify-center px-4 py-12">
-      <div className="aparecer mx-auto w-full max-w-md rounded-2xl border border-white/40 bg-white p-8 shadow-2xl">
+    <div className="fondo-unam-animado relative isolate flex min-h-screen flex-col justify-center px-4 py-12">
+      <div className="login-gradiente-bola" aria-hidden="true" />
+      <div className="aparecer relative z-10 mx-auto w-full max-w-md rounded-2xl border border-white/40 bg-white p-8 shadow-2xl">
         <div className="mb-6 border-b border-slate-200 pb-4 text-center">
           <div className="mx-auto mb-3 flex items-center justify-center">
             <Image
@@ -91,7 +92,7 @@ export default function LoginPage() {
             {info}
             {codigoPrueba && (
               <div className="mt-2 rounded border border-blue-200 bg-white p-2 font-mono text-xs text-slate-800">
-                Modo prueba local (sin SMTP activo) — Código generado: <strong>{codigoPrueba}</strong>
+                Modo prueba local (sin cuenta Google activa) — Código generado: <strong>{codigoPrueba}</strong>
               </div>
             )}
           </div>

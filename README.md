@@ -17,7 +17,7 @@ a Planes de Mejora Continua e Informes.
 - Captura, borradores, revisión y validación de Planes e Informes.
 - Registro de evidencias PDF y ligas web.
 - Exportación de reportes en Word y PDF.
-- Configuración de cuentas SMTP y notificaciones por correo.
+- Autorización de una cuenta Google para correos OTP, avisos y recordatorios.
 
 ## Requisitos
 
@@ -66,16 +66,17 @@ en terminales separadas.
 ## Correo y OTP
 
 En desarrollo, el Administrador puede ingresar sin OTP salvo que se active
-`FORCE_ADMIN_OTP=true`; sin SMTP, los demás códigos se simulan localmente.
-Para enviar correos reales, configura una cuenta SMTP desde **Administración →
-Correo y notificaciones**. Las credenciales se almacenan cifradas en MariaDB.
-Mantén `SMTP_ENCRYPTION_KEY` estable y respáldala de forma segura: si se pierde,
-no se podrán descifrar las contraseñas SMTP guardadas. Si no se define, se usa
-`JWT_SECRET` para derivarla. No guardes secretos en Git.
+`FORCE_ADMIN_OTP=true`; si no hay una cuenta Google activa, los códigos se
+simulan localmente. Para enviar correos reales, configura OAuth de Google y
+conecta el remitente desde **Administración → Correo y notificaciones**. La
+aplicación usa Gmail API con permiso de envío y cifra los tokens autorizados en
+MariaDB. Los recordatorios semanales se procesan los lunes a las 9:00, hora de
+Ciudad de México, mientras el backend está en ejecución.
 
-La aplicación usa el remitente SMTP activo para OTP, avisos de envío/revisión y
-recordatorios semanales. Estos últimos se procesan los lunes a las 9:00, hora
-de Ciudad de México, mientras el backend está en ejecución.
+Los pasos de Google Cloud, variables de entorno y límites del modo de prueba
+se describen en [backend/README.md](./backend/README.md). Para actualizar una
+base existente, aplica la migración de cuentas Google según
+[base-de-datos/README.md](./base-de-datos/README.md).
 
 ## Validación
 

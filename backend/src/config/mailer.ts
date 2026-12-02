@@ -1,47 +1,40 @@
-import nodemailer from 'nodemailer';
-import { obtenerSmtpActivo, smtpConfigurado, SmtpActivo } from './smtpConfig.js';
+import {
+  cuentaGoogleActiva,
+  enviarComoGoogle,
+  googleMailConfigurado,
+} from '../services/googleMail.js';
 
-export { smtpConfigurado };
+function codigoError(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
+  return typeof error.code === 'string' ? error.code : undefined;
+}
+
+export async function correoConfigurado(): Promise<boolean> {
+  return googleMailConfigurado();
+}
 
 export async function enviarCorreo(destinatario: string, asunto: string, texto: string): Promise<boolean> {
-  const smtp = await obtenerSmtpActivo();
-  if (!smtp) {
+  let cuenta: Awaited<ReturnType<typeof cuentaGoogleActiva>>;
+  try {
+    cuenta = await cuentaGoogleActiva();
+  } catch (error) {
+    if (codigoError(error) !== 'ER_NO_SUCH_TABLE') throw error;
     if (process.env.NODE_ENV === 'production') {
-      throw new Error('SMTP debe estar configurado para enviar correos en producción.');
+      throw new Error('Falta aplicar migracion_cuentas_google.sql para habilitar el correo.');
+    }
+    console.warn('No existen las tablas OAuth de correo; se entregará el código OTP simulado en este entorno.');
+    return false;
+  }
+
+  if (!cuenta) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Conecta una cuenta Google para enviar correos en producción.');
     }
     console.log(`[CORREO LOCAL] No enviado a ${destinatario}: ${asunto}`);
     return false;
   }
-
-  const transporter = nodemailer.createTransport({
-    host: smtp.host,
-    port: smtp.port,
-    secure: smtp.port === 465,
-    auth: { user: smtp.user, pass: smtp.pass },
-  });
-
-  await transporter.sendMail({
-    from: smtp.from,
-    to: destinatario,
-    subject: asunto,
-    text: texto,
-  });
+  await enviarComoGoogle(cuenta, destinatario, asunto, texto);
   return true;
-}
-
-export async function enviarPruebaSmtp(smtp: SmtpActivo, destinatario: string): Promise<void> {
-  const transporter = nodemailer.createTransport({
-    host: smtp.host,
-    port: smtp.port,
-    secure: smtp.port === 465,
-    auth: { user: smtp.user, pass: smtp.pass },
-  });
-  await transporter.sendMail({
-    from: smtp.from,
-    to: destinatario,
-    subject: 'Prueba de correo - Seguimiento a la Mejora Continua',
-    text: 'El envío de correo de esta cuenta SMTP funciona correctamente.',
-  });
 }
 
 export async function enviarCorreoOtp(destinatario: string, codigo: string): Promise<boolean> {

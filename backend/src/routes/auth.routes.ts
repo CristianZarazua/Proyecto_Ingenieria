@@ -26,7 +26,19 @@ router.post('/solicitar-acceso', async (req: Request, res: Response) => {
     await pool.query('UPDATE usuarios SET codigo_otp=?, otp_expira_en=DATE_ADD(NOW(), INTERVAL 10 MINUTE) WHERE id=?', [otp, u.id]);
     const ok = await enviarCorreoOtp(u.email, otp);
     res.json({ requiereOtp: true, ...(ok ? {} : { codigoSimulado: otp }) });
-  } catch (e) { console.error(e); res.status(500).json({ mensaje: 'Error al solicitar acceso.' }); }
+  } catch (e) {
+    const detalle = e instanceof Error ? e.message : '';
+    console.error('Error al solicitar acceso:', detalle || 'error desconocido');
+    if (
+      detalle.startsWith('Falta aplicar migracion_cuentas_google.sql') ||
+      detalle.startsWith('Conecta una cuenta Google') ||
+      detalle.includes('JWT_SECRET')
+    ) {
+      res.status(503).json({ mensaje: detalle });
+      return;
+    }
+    res.status(500).json({ mensaje: 'Error al solicitar acceso.' });
+  }
 });
 router.post('/verificar-otp', async (req: Request, res: Response) => {
   try {
@@ -45,6 +57,14 @@ router.post('/verificar-otp', async (req: Request, res: Response) => {
     await pool.query('UPDATE usuarios SET intentos_fallidos=0, codigo_otp=NULL, otp_expira_en=NULL WHERE id=?', [u.id]);
     const p: PayloadUsuario = { id: u.id, nombre: u.nombre, email: u.email, rol: u.rol, tipoCuenta: u.tipo_cuenta, licenciaturaId: u.licenciatura_id, licenciaturaNombre: u.licNombre || null, activo: true, bloqueado: false };
     res.json({ token: firmarToken(p), usuario: p });
-  } catch (e) { console.error(e); res.status(500).json({ mensaje: 'Error al verificar código.' }); }
+  } catch (e) {
+    const detalle = e instanceof Error ? e.message : '';
+    console.error('Error al verificar el código:', detalle || 'error desconocido');
+    if (detalle.includes('JWT_SECRET')) {
+      res.status(503).json({ mensaje: detalle });
+      return;
+    }
+    res.status(500).json({ mensaje: 'Error al verificar código.' });
+  }
 });
 export default router;
