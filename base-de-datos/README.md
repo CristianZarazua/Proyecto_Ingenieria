@@ -49,6 +49,19 @@ remitente sin borrar configuraciones SMTP previas. La migración
 necesiten copiar datos SMTP heredados; no es necesaria para el correo de la
 versión actual. Mantén una copia de seguridad antes de aplicar migraciones.
 
+Si el tablero no puede consultar el Informe de Seguimiento, comprueba que las
+tablas del seguimiento por acción existan:
+
+```sql
+SELECT TABLE_NAME
+FROM information_schema.tables
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('acciones_mejora', 'seguimiento_acciones', 'evidencias_accion');
+```
+
+En una base existente, aplica `migracion_seguimiento_por_accion.sql` si falta
+alguna de ellas.
+
 ## Datos de demostración
 
 `semilla_sprint1.sql` crea cuentas y registros de ejemplo para desarrollo. En
