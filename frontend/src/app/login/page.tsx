@@ -180,9 +180,6 @@ export default function LoginPage() {
               </svg>
               Enviar solicitud de alta
             </a>
-            <p className="mt-2 text-center text-[11px] text-slate-500">
-              Correo de ejemplo: <span className="font-semibold text-[#134074]">{correoContactoAlta}</span>
-            </p>
             <p className="mt-1 text-center text-[11px] text-slate-500">
               Cuando te confirmen el alta, mantente atento a tu correo y revisa también la carpeta de spam.
             </p>
