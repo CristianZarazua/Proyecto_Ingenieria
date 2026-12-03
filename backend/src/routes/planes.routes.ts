@@ -118,14 +118,14 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     if (rows.length) {
       const ids = rows.map((row) => Number(row.id));
       const [acciones] = await pool.query<RowDataPacket[]>(
-        `SELECT id, recomendacion_id AS recomendacionId, descripcion, meta,
-          area_responsable_id AS areaResponsableId,
+        `SELECT am.id, am.recomendacion_id AS recomendacionId, am.descripcion, am.meta,
+          am.area_responsable_id AS areaResponsableId,
           ar.nombre AS areaResponsableNombre,
-          DATE_FORMAT(fecha_cumplimiento,'%Y-%m-%d') AS fechaCumplimiento, orden
+          DATE_FORMAT(am.fecha_cumplimiento,'%Y-%m-%d') AS fechaCumplimiento, am.orden
          FROM acciones_mejora am
          JOIN cat_areas_responsables ar ON ar.id=am.area_responsable_id
-         WHERE recomendacion_id IN (${ids.map(() => '?').join(',')})
-         ORDER BY recomendacion_id, orden, id`,
+         WHERE am.recomendacion_id IN (${ids.map(() => '?').join(',')})
+         ORDER BY am.recomendacion_id, am.orden, am.id`,
         ids
       );
       for (const accion of acciones) {
