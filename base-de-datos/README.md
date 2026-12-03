@@ -70,6 +70,33 @@ otras cuentas necesitan un código de correo o el código simulado local cuando
 no hay una cuenta Google activa. No uses las cuentas de demostración en
 producción.
 
+Para preparar la guía de entrega en una base local existente, primero aplica
+las migraciones pendientes y después ejecuta:
+
+```bash
+sudo mariadb < base-de-datos/demo_actuaria_suayed.sql
+```
+
+La carga es idempotente y no elimina ni modifica registros de otras
+licenciaturas. Crea Actuaría SUAYED, su ciclo del 31 de mayo de 2024 al 30 de
+mayo de 2029, una cuenta local de Jefatura y las recomendaciones de la guía.
+Usa CIEES como organismo de referencia porque la guía no especifica uno. Para
+las fechas de cumplimiento que solo indican mes y año se usa el último día de
+ese mes; confirma las fechas antes de usar información institucional real.
+Las menciones a Diseño Gráfico se adaptan a Actuaría SUAYED para que el
+contenido de la demostración sea coherente con el programa.
+
+La cuenta de Jefatura de demostración es
+`jefatura.actuaria.suayed.demo@pcpuma.acatlan.unam.mx`. La aplicación usa
+códigos de acceso por correo, no contraseñas. En desarrollo sin una cuenta
+Google conectada se entrega un código simulado; sustituye el correo por uno
+institucional real antes de usar la cuenta fuera del entorno local.
+
+Para mostrar la renovación de la acreditación, registra desde
+**Administración → Ciclos** el periodo del 2 de junio de 2029 al 1 de junio de
+2034. El sistema deja vigente el nuevo ciclo y conserva el anterior como
+histórico; las cuentas de Jefatura también pueden consultar ambos.
+
 ## Entidades principales
 
 - `usuarios`, `licenciaturas` y `ciclos_acreditacion`: acceso, programas y

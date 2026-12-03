@@ -487,9 +487,23 @@ router.post('/licenciaturas', requerirRoles('ADMINISTRADOR'), async (req: AuthRe
   catch { res.status(400).json({ mensaje: 'Licenciatura duplicada.' }); }
 });
 router.get('/ciclos', async (req: AuthRequest, res: Response) => {
-  const u = req.usuario!; const f = u.rol === 'JEFATURA' && u.licenciaturaId ? 'WHERE c.licenciatura_id=? AND c.activo=1' : '';
-  const [rows] = await pool.query<RowDataPacket[]>(`SELECT c.id,c.licenciatura_id AS licenciaturaId,l.nombre AS licenciaturaNombre,c.organismo_id AS organismoId,o.siglas AS organismoSiglas,o.nombre AS organismoNombre,DATE_FORMAT(c.fecha_acreditacion,'%Y-%m-%d') AS fechaAcreditacion,DATE_FORMAT(c.fecha_fin_acreditacion,'%Y-%m-%d') AS fechaFinAcreditacion,c.activo FROM ciclos_acreditacion c JOIN licenciaturas l ON c.licenciatura_id=l.id JOIN cat_organismos o ON c.organismo_id=o.id ${f} ORDER BY c.fecha_acreditacion DESC`, u.rol === 'JEFATURA' && u.licenciaturaId ? [u.licenciaturaId] : []);
-  res.json(rows.map((r) => ({ ...r, activo: Boolean(r.activo) })));
+  const usuario = req.usuario!;
+  const filtrarLicenciatura = usuario.rol === 'JEFATURA' && usuario.licenciaturaId !== null;
+  const condicion = filtrarLicenciatura ? 'WHERE c.licenciatura_id=?' : '';
+  const parametros = filtrarLicenciatura ? [usuario.licenciaturaId] : [];
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT c.id,c.licenciatura_id AS licenciaturaId,l.nombre AS licenciaturaNombre,
+      c.organismo_id AS organismoId,o.siglas AS organismoSiglas,o.nombre AS organismoNombre,
+      DATE_FORMAT(c.fecha_acreditacion,'%Y-%m-%d') AS fechaAcreditacion,
+      DATE_FORMAT(c.fecha_fin_acreditacion,'%Y-%m-%d') AS fechaFinAcreditacion,c.activo
+     FROM ciclos_acreditacion c
+     JOIN licenciaturas l ON c.licenciatura_id=l.id
+     JOIN cat_organismos o ON c.organismo_id=o.id
+     ${condicion}
+     ORDER BY c.fecha_acreditacion DESC`,
+    parametros,
+  );
+  res.json(rows.map((ciclo) => ({ ...ciclo, activo: Boolean(ciclo.activo) })));
 });
 router.post('/ciclos', requerirRoles('ADMINISTRADOR', 'PLANEADOR'), async (req: AuthRequest, res: Response) => {
   const licenciaturaId = Number(req.body.licenciaturaId);
