@@ -492,23 +492,43 @@ router.get('/ciclos', async (req: AuthRequest, res: Response) => {
   res.json(rows.map((r) => ({ ...r, activo: Boolean(r.activo) })));
 });
 router.post('/ciclos', requerirRoles('ADMINISTRADOR', 'PLANEADOR'), async (req: AuthRequest, res: Response) => {
+  const licenciaturaId = Number(req.body.licenciaturaId);
+  const organismoId = Number(req.body.organismoId);
+  const fechaAcreditacion = String(req.body.fechaAcreditacion || '');
+  const fechaFinAcreditacion = String(req.body.fechaFinAcreditacion || '');
+  if (!Number.isSafeInteger(licenciaturaId) || !Number.isSafeInteger(organismoId) ||
+    !fechaValida(fechaAcreditacion) || !fechaValida(fechaFinAcreditacion) ||
+    fechaFinAcreditacion <= fechaAcreditacion) {
+    res.status(400).json({ mensaje: 'Indique una licenciatura, un organismo y un periodo de acreditación válido.' }); return;
+  }
+  const conexion = await pool.getConnection();
   try {
-    const licenciaturaId = Number(req.body.licenciaturaId);
-    const organismoId = Number(req.body.organismoId);
-    const fechaAcreditacion = String(req.body.fechaAcreditacion || '');
-    const fechaFinAcreditacion = String(req.body.fechaFinAcreditacion || '');
-    if (!Number.isSafeInteger(licenciaturaId) || !Number.isSafeInteger(organismoId) ||
-      !fechaValida(fechaAcreditacion) || !fechaValida(fechaFinAcreditacion) ||
-      fechaFinAcreditacion <= fechaAcreditacion) {
-      res.status(400).json({ mensaje: 'Indique una licenciatura, un organismo y un periodo de acreditación válido.' }); return;
+    await conexion.beginTransaction();
+    const [licenciaturas] = await conexion.query<RowDataPacket[]>(
+      'SELECT id FROM licenciaturas WHERE id=? FOR UPDATE',
+      [licenciaturaId]
+    );
+    if (!licenciaturas.length) {
+      await conexion.rollback();
+      res.status(400).json({ mensaje: 'La licenciatura seleccionada no existe.' }); return;
     }
-    const [r] = await pool.query<ResultSetHeader>(
+    await conexion.query(
+      'UPDATE ciclos_acreditacion SET activo=0 WHERE licenciatura_id=? AND activo=1',
+      [licenciaturaId]
+    );
+    const [r] = await conexion.query<ResultSetHeader>(
       'INSERT INTO ciclos_acreditacion (licenciatura_id,organismo_id,fecha_acreditacion,fecha_fin_acreditacion,activo) VALUES (?,?,?,?,1)',
       [licenciaturaId, organismoId, fechaAcreditacion, fechaFinAcreditacion]
     );
-    res.status(201).json({ id: r.insertId });
+    await conexion.commit();
+    res.status(201).json({ id: r.insertId, mensaje: 'Nuevo ciclo registrado; los ciclos anteriores quedaron como históricos.' });
+  } catch (error) {
+    await conexion.rollback();
+    console.error('Error al registrar un ciclo de acreditación:', error);
+    res.status(400).json({ mensaje: 'No se pudo crear el ciclo de acreditación.' });
+  } finally {
+    conexion.release();
   }
-  catch { res.status(400).json({ mensaje: 'Error al crear ciclo.' }); }
 });
 router.put('/ciclos/:id', requerirRoles('ADMINISTRADOR', 'PLANEADOR'), async (req: AuthRequest, res: Response) => {
   const id = Number(req.params.id);
@@ -522,16 +542,39 @@ router.put('/ciclos/:id', requerirRoles('ADMINISTRADOR', 'PLANEADOR'), async (re
     !fechaValida(fechaFinAcreditacion) || fechaFinAcreditacion <= fechaAcreditacion) {
     res.status(400).json({ mensaje: 'Indique un ciclo y un periodo de acreditación válido.' }); return;
   }
+  const conexion = await pool.getConnection();
   try {
-    const [result] = await pool.query<ResultSetHeader>(
-      'UPDATE ciclos_acreditacion SET licenciatura_id=?,organismo_id=?,fecha_acreditacion=?,fecha_fin_acreditacion=?,activo=? WHERE id=?',
-      [licenciaturaId, organismoId, fechaAcreditacion, fechaFinAcreditacion, activo, id]
+    await conexion.beginTransaction();
+    const [ciclos] = await conexion.query<RowDataPacket[]>(
+      'SELECT licenciatura_id AS licenciaturaId FROM ciclos_acreditacion WHERE id=? FOR UPDATE',
+      [id]
     );
-    if (!result.affectedRows) { res.status(404).json({ mensaje: 'Ciclo no encontrado.' }); return; }
-    res.json({ mensaje: 'Ciclo actualizado.' });
+    if (!ciclos.length) {
+      await conexion.rollback();
+      res.status(404).json({ mensaje: 'Ciclo no encontrado.' }); return;
+    }
+    const licenciaturasBloqueo = [...new Set([Number(ciclos[0].licenciaturaId), licenciaturaId])].sort((a, b) => a - b);
+    for (const licenciaturaBloqueo of licenciaturasBloqueo) {
+      await conexion.query('SELECT id FROM licenciaturas WHERE id=? FOR UPDATE', [licenciaturaBloqueo]);
+    }
+    if (activo) {
+      await conexion.query(
+        'UPDATE ciclos_acreditacion SET activo=0 WHERE licenciatura_id=? AND id<>? AND activo=1',
+        [licenciaturaId,id]
+      );
+    }
+    const [result] = await conexion.query<ResultSetHeader>(
+      'UPDATE ciclos_acreditacion SET licenciatura_id=?,organismo_id=?,fecha_acreditacion=?,fecha_fin_acreditacion=?,activo=? WHERE id=?',
+      [licenciaturaId,organismoId,fechaAcreditacion,fechaFinAcreditacion,activo,id]
+    );
+    await conexion.commit();
+    res.json({ mensaje: activo ? 'Ciclo actualizado; los demás ciclos de la licenciatura quedaron como históricos.' : 'Ciclo actualizado como histórico.' });
   } catch (e) {
+    await conexion.rollback();
     console.error(e);
     res.status(400).json({ mensaje: 'No se pudo actualizar el ciclo.' });
+  } finally {
+    conexion.release();
   }
 });
 router.get('/catalogos', async (req: AuthRequest, res: Response) => {

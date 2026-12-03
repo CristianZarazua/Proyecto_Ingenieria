@@ -85,6 +85,14 @@ export default function InformePage() {
     usuario.rol === 'JEFATURA' ? ciclo.licenciaturaId === usuario.licenciaturaId :
       (!licenciaturaId || ciclo.licenciaturaId === licenciaturaId)
   );
+  const accionesCiclo = recomendaciones.filter((item) => !cicloId || item.cicloId === cicloId);
+  const estadoInformeGlobal = accionesCiclo.length > 0 && accionesCiclo.every((item) => item.estatus === 'VALIDADO')
+    ? 'VALIDADO'
+    : accionesCiclo.some((item) => item.estatus === 'DEVUELTO')
+      ? 'DEVUELTO'
+      : accionesCiclo.some((item) => item.estatus === 'ENVIADO')
+        ? 'EN_REVISION'
+        : accionesCiclo.length ? 'BORRADOR' : 'SIN_ACCIONES';
 
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-4">
@@ -94,7 +102,7 @@ export default function InformePage() {
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#765A10]">Seguimiento</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Informe de Seguimiento</h1>
-            <p className="mt-1 text-sm text-slate-600">Registra el avance, las observaciones y las evidencias de cada recomendación.</p>
+            <p className="mt-1 text-sm text-slate-600">Registra el avance, las observaciones y las evidencias de cada acción de mejora.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -123,6 +131,10 @@ export default function InformePage() {
 
       {error && <div role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {mensaje && <div role="status" className="rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800">{mensaje}</div>}
+      <p className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-[#134074]">
+        Estado global del informe: {estadoInformeGlobal === 'EN_REVISION' ? 'En revisión' : estadoInformeGlobal === 'SIN_ACCIONES' ? 'Sin acciones' : estadoInformeGlobal}
+        {estadoInformeGlobal === 'VALIDADO' && ' · Todas las acciones están aprobadas'}
+      </p>
 
       {usuario.rol !== 'JEFATURA' && (
         <div className="flex flex-wrap gap-2">
@@ -165,9 +177,9 @@ export default function InformePage() {
                   evidencia.tipo === 'ENLACE' ? evidencia.urlExterna || evidencia.titulo : evidencia.nombreArchivo || evidencia.titulo
                 ).join('\n');
                 return (
-                  <tr key={item.recomendacionId} className="align-top even:bg-slate-50">
+                  <tr key={item.accionId} className="align-top even:bg-slate-50">
                     {[item.categoriaNombre, item.indicadorNombre, item.recomendacion, item.acciones, item.meta, item.areaResponsableNombre, item.fechaCumplimiento, `${item.porcentajeAvance ?? 0}%`, item.observaciones || 'Ninguna', evidencias || 'Sin evidencias'].map((valor, indice) => (
-                      <td key={`${item.recomendacionId}-${indice}`} className="break-words whitespace-pre-wrap border border-slate-300 px-2 py-2">{valor}</td>
+                      <td key={`${item.accionId}-${indice}`} className="break-words whitespace-pre-wrap border border-slate-300 px-2 py-2">{valor}</td>
                     ))}
                   </tr>
                 );
@@ -190,7 +202,7 @@ export default function InformePage() {
         <div className="space-y-4">
           {recomendaciones.map((item) => (
             <TarjetaSeguimiento
-              key={item.recomendacionId}
+              key={item.accionId}
               item={item}
               porcentajes={catalogos?.porcentajes.filter((porcentaje) => porcentaje.activo) || []}
               administrador={usuario.rol === 'ADMINISTRADOR'}
@@ -228,7 +240,7 @@ function TarjetaSeguimiento({ item, porcentajes, administrador, planeacion, onAc
     onError('');
     try {
       const resultado = await apiSistema.guardarSeguimiento(
-        item.recomendacionId,
+        item.accionId,
         porcentajeId ? Number(porcentajeId) : null,
         observaciones
       );
@@ -245,8 +257,8 @@ function TarjetaSeguimiento({ item, porcentajes, administrador, planeacion, onAc
     setOcupado(true);
     onError('');
     try {
-      await apiSistema.guardarSeguimiento(item.recomendacionId, porcentajeId ? Number(porcentajeId) : null, observaciones);
-      const resultado = await apiSistema.cambiarEstadoSeguimiento(item.recomendacionId, 'ENVIADO');
+      await apiSistema.guardarSeguimiento(item.accionId, porcentajeId ? Number(porcentajeId) : null, observaciones);
+      const resultado = await apiSistema.cambiarEstadoSeguimiento(item.accionId, 'ENVIADO');
       onMensaje(resultado.mensaje);
       await onActualizar();
     } catch (err: unknown) {
@@ -260,7 +272,7 @@ function TarjetaSeguimiento({ item, porcentajes, administrador, planeacion, onAc
     setOcupado(true);
     onError('');
     try {
-      const resultado = await apiSistema.cambiarEstadoSeguimiento(item.recomendacionId, estatus, observacionesPlaneacion);
+      const resultado = await apiSistema.cambiarEstadoSeguimiento(item.accionId, estatus, observacionesPlaneacion);
       onMensaje(resultado.mensaje);
       await onActualizar();
     } catch (err: unknown) {
@@ -276,7 +288,7 @@ function TarjetaSeguimiento({ item, porcentajes, administrador, planeacion, onAc
     if (archivo.size > 20 * 1024 * 1024) { onError('El PDF no puede superar 20 MB.'); return; }
     setOcupado(true);
     try {
-      const resultado = await apiSistema.agregarEvidenciaPdf(item.recomendacionId, archivo);
+      const resultado = await apiSistema.agregarEvidenciaPdf(item.accionId, archivo);
       onMensaje(resultado.mensaje);
       await onActualizar();
     } catch (err: unknown) {
@@ -291,7 +303,7 @@ function TarjetaSeguimiento({ item, porcentajes, administrador, planeacion, onAc
     setOcupado(true);
     onError('');
     try {
-      const resultado = await apiSistema.agregarEvidenciaEnlace(item.recomendacionId, tituloEnlace, urlEnlace);
+      const resultado = await apiSistema.agregarEvidenciaEnlace(item.accionId, tituloEnlace, urlEnlace);
       setTituloEnlace('');
       setUrlEnlace('');
       onMensaje(resultado.mensaje);
@@ -320,7 +332,7 @@ function TarjetaSeguimiento({ item, porcentajes, administrador, planeacion, onAc
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase text-[#134074]">{item.licenciaturaNombre} · {item.cicloEtiqueta}</p>
           <h2 className="mt-1 text-sm font-bold text-slate-900">{item.categoriaNombre} — {item.indicadorNombre}</h2>
-          <p className="mt-1 line-clamp-2 text-xs text-slate-600">{item.recomendacion}</p>
+          <p className="mt-1 line-clamp-2 text-xs text-slate-600">{item.recomendacion} · {item.acciones}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{item.estatus}</span>
@@ -331,7 +343,7 @@ function TarjetaSeguimiento({ item, porcentajes, administrador, planeacion, onAc
       <div className="space-y-4 border-t border-slate-100 p-4 md:p-5">
       <div className="grid gap-3 py-3 text-sm text-slate-700 md:grid-cols-2">
         <p><strong>Recomendación:</strong> {item.recomendacion}</p>
-        <p><strong>Acciones:</strong> {item.acciones}</p>
+        <p><strong>Acción de mejora:</strong> {item.acciones}</p>
         <p><strong>Meta:</strong> {item.meta}</p>
         <p><strong>Área responsable:</strong> {item.areaResponsableNombre}</p>
         <p><strong>Fecha de cumplimiento:</strong> {item.fechaCumplimiento}</p>

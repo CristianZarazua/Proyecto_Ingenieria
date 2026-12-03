@@ -15,7 +15,8 @@ a Planes de Mejora Continua e Informes.
 - Acceso institucional con código OTP por correo.
 - Gestión de cuentas y permisos para Administrador, Planeador y Jefatura.
 - Captura, borradores, revisión y validación de Planes e Informes.
-- Registro de evidencias PDF y ligas web.
+- Seguimiento independiente por acción, con porcentaje, observaciones y evidencias PDF o enlaces.
+- Estado global de Planes e Informes derivado de la validación de todos sus elementos.
 - Exportación de reportes en Word y PDF.
 - Autorización de una cuenta Google para correos OTP, avisos y recordatorios.
 

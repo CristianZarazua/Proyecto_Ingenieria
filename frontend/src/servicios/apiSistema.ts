@@ -194,11 +194,11 @@ export const apiSistema = {
   },
 
   crearCiclo(datos: { licenciaturaId: number; organismoId: number; fechaAcreditacion: string; fechaFinAcreditacion: string }) {
-    return peticion('/ciclos', { method: 'POST', body: JSON.stringify(datos) });
+    return peticion<{ id: number; mensaje: string }>('/ciclos', { method: 'POST', body: JSON.stringify(datos) });
   },
 
   editarCiclo(id: number, datos: { licenciaturaId: number; organismoId: number; fechaAcreditacion: string; fechaFinAcreditacion: string; activo: boolean }) {
-    return peticion(`/ciclos/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
+    return peticion<{ mensaje: string }>(`/ciclos/${id}`, { method: 'PUT', body: JSON.stringify(datos) });
   },
 
   obtenerCatalogos(): Promise<CatalogosSistema> {
@@ -223,10 +223,13 @@ export const apiSistema = {
 
   cambiarEstadoPlan(id: number, estatus: EstadoPlan, correccion?: {
     recomendacion: string;
-    acciones: string;
-    meta: string;
-    areaResponsableId: number;
-    fechaCumplimiento: string;
+    accionesMejora: Array<{
+      id?: number;
+      descripcion: string;
+      meta: string;
+      areaResponsableId: number;
+      fechaCumplimiento: string;
+    }>;
   }, observacionesPlaneacion?: string) {
     return peticion<{ mensaje: string }>(`/planes/${id}/estado`, {
       method: 'PATCH',
@@ -240,11 +243,13 @@ export const apiSistema = {
     categoriaId: number;
     indicadorId: number;
     recomendaciones: Array<{
-      areaResponsableId: number;
       recomendacion: string;
-      acciones: string;
-      meta: string;
-      fechaCumplimiento: string;
+      accionesMejora: Array<{
+        descripcion: string;
+        meta: string;
+        areaResponsableId: number;
+        fechaCumplimiento: string;
+      }>;
     }>;
   }) {
     return peticion('/planes', { method: 'POST', body: JSON.stringify(datos) });
@@ -272,31 +277,31 @@ export const apiSistema = {
     return peticion<SeguimientoRecomendacion[]>(`/seguimiento${query.size ? `?${query}` : ''}`);
   },
 
-  guardarSeguimiento(recomendacionId: number, porcentajeId: number | null, observaciones: string) {
-    return peticion<{ mensaje: string }>(`/seguimiento/${recomendacionId}`, {
+  guardarSeguimiento(accionId: number, porcentajeId: number | null, observaciones: string) {
+    return peticion<{ mensaje: string }>(`/seguimiento/${accionId}`, {
       method: 'PUT',
       body: JSON.stringify({ porcentajeId, observaciones }),
     });
   },
 
-  cambiarEstadoSeguimiento(recomendacionId: number, estatus: EstadoSeguimiento, observacionesPlaneacion?: string) {
-    return peticion<{ mensaje: string }>(`/seguimiento/${recomendacionId}/estado`, {
+  cambiarEstadoSeguimiento(accionId: number, estatus: EstadoSeguimiento, observacionesPlaneacion?: string) {
+    return peticion<{ mensaje: string }>(`/seguimiento/${accionId}/estado`, {
       method: 'PATCH',
       body: JSON.stringify({ estatus, observacionesPlaneacion }),
     });
   },
 
-  agregarEvidenciaPdf(recomendacionId: number, archivo: File) {
+  agregarEvidenciaPdf(accionId: number, archivo: File) {
     const formulario = new FormData();
     formulario.append('archivo', archivo);
     return peticionArchivo<{ id: number; mensaje: string }>(
-      `/seguimiento/${recomendacionId}/evidencias/pdf`,
+      `/seguimiento/${accionId}/evidencias/pdf`,
       formulario
     );
   },
 
-  agregarEvidenciaEnlace(recomendacionId: number, titulo: string, url: string) {
-    return peticion<{ id: number; mensaje: string }>(`/seguimiento/${recomendacionId}/evidencias/enlace`, {
+  agregarEvidenciaEnlace(accionId: number, titulo: string, url: string) {
+    return peticion<{ id: number; mensaje: string }>(`/seguimiento/${accionId}/evidencias/enlace`, {
       method: 'POST',
       body: JSON.stringify({ titulo, url }),
     });

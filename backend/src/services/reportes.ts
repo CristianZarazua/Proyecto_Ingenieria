@@ -1,4 +1,4 @@
- import fs from 'node:fs/promises';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import {
@@ -18,6 +18,7 @@ import {
 } from 'docx';
 
 export interface FilaReporte {
+  recomendacionId?: number;
   categoria: string;
   indicador: string;
   recomendacion: string;
@@ -95,7 +96,7 @@ function indicadoresResumen(modelo: ModeloReporte): IndicadorResumen[] {
   if (modelo.tipo === 'PLAN') {
     const valores = modelo.filas;
     return [
-      { etiqueta: 'Recomendaciones', valor: String(valores.length), color: AZUL, fondo: 'EAF0F7' },
+      { etiqueta: 'Recomendaciones', valor: String(new Set(valores.map((fila) => fila.recomendacionId ?? fila.recomendacion)).size), color: AZUL, fondo: 'EAF0F7' },
       { etiqueta: 'Categorías', valor: String(new Set(valores.map((fila) => fila.categoria).filter(Boolean)).size), color: AZUL_CLARO, fondo: 'EAF3FA' },
       { etiqueta: 'Metas registradas', valor: String(valores.filter((fila) => fila.meta.trim()).length), color: VERDE, fondo: 'EAF5F0' },
       { etiqueta: 'Áreas responsables', valor: String(new Set(valores.map((fila) => fila.areaResponsable).filter(Boolean)).size), color: '765A10', fondo: 'F8F3E4' },

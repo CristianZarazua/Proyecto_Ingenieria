@@ -6,10 +6,21 @@ export type TipoEvidencia = 'PDF' | 'ENLACE';
 
 export interface ItemPlan {
   recomendacion: string;
-  acciones: string;
+  accionesMejora: ItemAccionMejora[];
+}
+
+export interface ItemAccionMejora {
+  id?: number;
+  descripcion: string;
   meta: string;
   areaResponsableId: number;
   fechaCumplimiento: string;
+}
+
+export interface AccionMejora extends ItemAccionMejora {
+  id: number;
+  areaResponsableNombre: string;
+  orden: number;
 }
 
 export interface DatosBorradorPlan {
@@ -37,6 +48,7 @@ export interface EvidenciaRecomendacion {
 }
 
 export interface SeguimientoRecomendacion {
+  accionId: number;
   recomendacionId: number;
   licenciaturaId: number;
   licenciaturaNombre: string;
@@ -149,4 +161,6 @@ export interface RecomendacionPlan {
   fechaRegistro: string;
   estatus: EstadoPlan;
   observacionesPlaneacion: string | null;
+  accionesMejora: AccionMejora[];
+  estadoPlanGlobal: 'BORRADOR' | 'EN_REVISION' | 'DEVUELTO' | 'VALIDADO' | 'SIN_CAPTURA';
 }

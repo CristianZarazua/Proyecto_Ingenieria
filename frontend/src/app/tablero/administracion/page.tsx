@@ -347,11 +347,11 @@ export default function AdministracionPage() {
         fechaFinAcreditacion: cicloFechaFin,
       };
       if (editCicloId) {
-        await apiSistema.editarCiclo(editCicloId, { ...datosCiclo, activo: cicloActivo });
-        setMensaje('Ciclo de acreditación actualizado.');
+        const resultado = await apiSistema.editarCiclo(editCicloId, { ...datosCiclo, activo: cicloActivo });
+        setMensaje(resultado.mensaje);
       } else {
-        await apiSistema.crearCiclo(datosCiclo);
-        setMensaje('Ciclo de acreditación registrado.');
+        const resultado = await apiSistema.crearCiclo(datosCiclo);
+        setMensaje(resultado.mensaje);
       }
       setEditCicloId(null);
       setCicloFecha('');

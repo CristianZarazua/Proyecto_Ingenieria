@@ -61,7 +61,7 @@ export default function LoginPage() {
   return (
     <div className="fondo-unam-animado relative isolate flex min-h-screen flex-col justify-center px-4 py-12">
       <FondoLiquido />
-      <div className="aparecer relative z-10 mx-auto w-full max-w-md rounded-2xl border border-white/40 bg-white p-8 shadow-2xl">
+      <div className="login-panel aparecer relative z-10 mx-auto w-full max-w-md rounded-2xl border bg-white p-8 shadow-2xl">
         <div className="mb-6 border-b border-slate-200 pb-4 text-center">
           <div className="mx-auto mb-3 flex items-center justify-center">
             <Image
@@ -117,7 +117,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="w-full rounded-lg bg-[#0B2545] py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#134074]"
+              className="boton-unam w-full rounded-lg py-2.5 text-sm font-semibold text-white"
             >
               Continuar
             </button>
@@ -142,7 +142,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="w-full rounded-lg bg-emerald-700 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800"
+              className="boton-unam w-full rounded-lg py-2.5 text-sm font-semibold text-white"
             >
               Verificar e Ingresar
             </button>

@@ -18,6 +18,7 @@ router.use(verificarToken);
 type EstadoInforme = 'BORRADOR' | 'ENVIADO' | 'DEVUELTO' | 'VALIDADO';
 
 interface SeguimientoRow extends RowDataPacket {
+  accionId: number;
   recomendacionId: number;
   licenciaturaId: number;
   licenciaturaNombre: string;
@@ -41,7 +42,7 @@ interface SeguimientoRow extends RowDataPacket {
 
 interface EvidenciaRow extends RowDataPacket {
   id: number;
-  recomendacionId: number;
+  accionId: number;
   tipo: 'PDF' | 'ENLACE';
   titulo: string;
   nombreArchivo: string | null;
@@ -50,6 +51,7 @@ interface EvidenciaRow extends RowDataPacket {
 }
 
 interface AccesoRow extends RowDataPacket {
+  recomendacionId: number;
   licenciaturaId: number;
   licenciaturaNombre: string;
   estatusPlan: string;
@@ -63,15 +65,16 @@ function directorioEvidencias(): string {
     : path.resolve(process.cwd(), '..', 'storage', 'evidencias');
 }
 
-async function obtenerAcceso(recomendacionId: number, res: Response, req: AuthRequest): Promise<AccesoRow | null> {
+async function obtenerAcceso(accionId: number, res: Response, req: AuthRequest): Promise<AccesoRow | null> {
   const [rows] = await pool.query<AccesoRow[]>(
-    `SELECT rp.licenciatura_id AS licenciaturaId,l.nombre AS licenciaturaNombre,rp.estatus AS estatusPlan,
-      sr.estatus AS estatusInforme
-     FROM recomendaciones_plan rp
+    `SELECT rp.id AS recomendacionId,rp.licenciatura_id AS licenciaturaId,
+      l.nombre AS licenciaturaNombre,rp.estatus AS estatusPlan,sa.estatus AS estatusInforme
+     FROM acciones_mejora am
+     JOIN recomendaciones_plan rp ON rp.id=am.recomendacion_id
      JOIN licenciaturas l ON l.id=rp.licenciatura_id
-     LEFT JOIN seguimiento_recomendaciones sr ON sr.recomendacion_id=rp.id
-     WHERE rp.id=?`,
-    [recomendacionId]
+     LEFT JOIN seguimiento_acciones sa ON sa.accion_id=am.id
+     WHERE am.id=?`,
+    [accionId]
   );
   if (!rows.length) {
     res.status(404).json({ mensaje: 'Recomendación no encontrada.' });
@@ -122,45 +125,48 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
   try {
     const [rows] = await pool.query<SeguimientoRow[]>(
-      `SELECT rp.id AS recomendacionId, rp.licenciatura_id AS licenciaturaId, l.nombre AS licenciaturaNombre,
+      `SELECT am.id AS accionId,rp.id AS recomendacionId,
+        rp.licenciatura_id AS licenciaturaId,l.nombre AS licenciaturaNombre,
         c.id AS cicloId, CONCAT(o.siglas, ' (', DATE_FORMAT(c.fecha_acreditacion, '%Y-%m-%d'),
           ' al ', DATE_FORMAT(c.fecha_fin_acreditacion, '%Y-%m-%d'), ')') AS cicloEtiqueta,
-        cat.nombre AS categoriaNombre, ind.nombre AS indicadorNombre, rp.recomendacion, rp.acciones, rp.meta,
-        ar.nombre AS areaResponsableNombre, DATE_FORMAT(rp.fecha_cumplimiento, '%Y-%m-%d') AS fechaCumplimiento,
-        sr.id AS seguimientoId, sr.porcentaje_id AS porcentajeId, p.valor AS porcentajeAvance,
-        p.etiqueta AS etiquetaAvance, sr.observaciones,
-        COALESCE(sr.estatus, 'BORRADOR') AS estatus, sr.observaciones_planeacion AS observacionesPlaneacion
-       FROM recomendaciones_plan rp
+        cat.nombre AS categoriaNombre,ind.nombre AS indicadorNombre,rp.recomendacion,
+        am.descripcion AS acciones,am.meta,ar.nombre AS areaResponsableNombre,
+        DATE_FORMAT(am.fecha_cumplimiento, '%Y-%m-%d') AS fechaCumplimiento,
+        sa.id AS seguimientoId,sa.porcentaje_id AS porcentajeId,p.valor AS porcentajeAvance,
+        p.etiqueta AS etiquetaAvance,sa.observaciones,
+        COALESCE(sa.estatus, 'BORRADOR') AS estatus,sa.observaciones_planeacion AS observacionesPlaneacion
+       FROM acciones_mejora am
+       JOIN recomendaciones_plan rp ON rp.id=am.recomendacion_id
        JOIN licenciaturas l ON l.id=rp.licenciatura_id
        JOIN ciclos_acreditacion c ON c.id=rp.ciclo_id
        JOIN cat_organismos o ON o.id=c.organismo_id
        JOIN cat_categorias cat ON cat.id=rp.categoria_id
        JOIN cat_indicadores ind ON ind.id=rp.indicador_id
-       JOIN cat_areas_responsables ar ON ar.id=rp.area_responsable_id
-       LEFT JOIN seguimiento_recomendaciones sr ON sr.recomendacion_id=rp.id
-       LEFT JOIN cat_porcentajes_avance p ON p.id=sr.porcentaje_id
+       JOIN cat_areas_responsables ar ON ar.id=am.area_responsable_id
+       LEFT JOIN seguimiento_acciones sa ON sa.accion_id=am.id
+       LEFT JOIN cat_porcentajes_avance p ON p.id=sa.porcentaje_id
        WHERE ${filtros.join(' AND ')}
-       ORDER BY l.nombre, c.fecha_acreditacion DESC, rp.id`,
+       ORDER BY l.nombre,c.fecha_acreditacion DESC,rp.id,am.orden,am.id`,
       parametros
     );
     if (!rows.length) { res.json([]); return; }
-    const ids = rows.map((row) => row.recomendacionId);
+    const ids = rows.map((row) => row.accionId);
     const [evidencias] = await pool.query<EvidenciaRow[]>(
-      `SELECT id, recomendacion_id AS recomendacionId, tipo, titulo,
+      `SELECT id, accion_id AS accionId,tipo,titulo,
         nombre_archivo AS nombreArchivo, url_externa AS urlExterna, tamano_bytes AS tamanoBytes
-       FROM evidencias_recomendacion WHERE recomendacion_id IN (${ids.map(() => '?').join(',')})
+       FROM evidencias_accion WHERE accion_id IN (${ids.map(() => '?').join(',')})
        ORDER BY creado_en`,
       ids
     );
     const porRecomendacion = new Map<number, EvidenciaRow[]>();
     for (const evidencia of evidencias) {
-      const lista = porRecomendacion.get(evidencia.recomendacionId) || [];
+      const lista = porRecomendacion.get(Number(evidencia.accionId)) || [];
       lista.push(evidencia);
-      porRecomendacion.set(evidencia.recomendacionId, lista);
+      porRecomendacion.set(Number(evidencia.accionId), lista);
     }
     res.json(rows.map((row) => ({
       ...row,
-      evidencias: (porRecomendacion.get(row.recomendacionId) || []).map((e) => ({
+      evidencias: (porRecomendacion.get(Number(row.accionId)) || []).map((e) => ({
         id: e.id,
         tipo: e.tipo,
         titulo: e.titulo,
@@ -176,17 +182,17 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 });
 
 router.put('/:recomendacionId', requerirRoles('JEFATURA', 'ADMINISTRADOR'), async (req: AuthRequest, res: Response) => {
-  const recomendacionId = Number(req.params.recomendacionId);
+  const accionId = Number(req.params.recomendacionId);
   const porcentajeId = req.body.porcentajeId === null || req.body.porcentajeId === ''
     ? null
     : Number(req.body.porcentajeId);
-  if (!Number.isSafeInteger(recomendacionId) || recomendacionId < 1 ||
+  if (!Number.isSafeInteger(accionId) || accionId < 1 ||
     (porcentajeId !== null && (!Number.isSafeInteger(porcentajeId) || porcentajeId < 1))) {
-    res.status(400).json({ mensaje: 'Recomendación o porcentaje inválido.' }); return;
+    res.status(400).json({ mensaje: 'Acción o porcentaje inválido.' }); return;
   }
   const observaciones = req.body.observaciones == null ? null : String(req.body.observaciones).trim();
   try {
-    const acceso = await obtenerAcceso(recomendacionId, res, req);
+    const acceso = await obtenerAcceso(accionId, res, req);
     if (!acceso) return;
     if (req.usuario!.rol === 'JEFATURA' &&
       acceso.estatusInforme !== null &&
@@ -202,11 +208,11 @@ router.put('/:recomendacionId', requerirRoles('JEFATURA', 'ADMINISTRADOR'), asyn
       if (!catalogo.length) { res.status(400).json({ mensaje: 'El porcentaje elegido no está activo.' }); return; }
     }
     await pool.query(
-      `INSERT INTO seguimiento_recomendaciones (recomendacion_id, porcentaje_id, observaciones, actualizado_por)
+      `INSERT INTO seguimiento_acciones (accion_id, porcentaje_id, observaciones, actualizado_por)
        VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE porcentaje_id=VALUES(porcentaje_id), observaciones=VALUES(observaciones),
+       ON DUPLICATE KEY UPDATE porcentaje_id=VALUES(porcentaje_id),observaciones=VALUES(observaciones),
          actualizado_por=VALUES(actualizado_por)`,
-      [recomendacionId, porcentajeId, observaciones, req.usuario!.id]
+      [accionId,porcentajeId,observaciones,req.usuario!.id]
     );
     res.json({ mensaje: 'Avance y observaciones guardados.' });
   } catch (error) {
@@ -216,13 +222,13 @@ router.put('/:recomendacionId', requerirRoles('JEFATURA', 'ADMINISTRADOR'), asyn
 });
 
 router.patch('/:recomendacionId/estado', async (req: AuthRequest, res: Response) => {
-  const recomendacionId = Number(req.params.recomendacionId);
+  const accionId = Number(req.params.recomendacionId);
   const siguiente = req.body.estatus as EstadoInforme;
-  if (!Number.isSafeInteger(recomendacionId) || recomendacionId < 1) {
-    res.status(400).json({ mensaje: 'Identificador de recomendación inválido.' }); return;
+  if (!Number.isSafeInteger(accionId) || accionId < 1) {
+    res.status(400).json({ mensaje: 'Identificador de acción inválido.' }); return;
   }
   try {
-    const acceso = await obtenerAcceso(recomendacionId, res, req);
+    const acceso = await obtenerAcceso(accionId, res, req);
     if (!acceso) return;
     if (req.usuario!.rol === 'ADMINISTRADOR' || req.usuario!.rol === 'PLANEADOR') {
       if (siguiente !== 'VALIDADO' && siguiente !== 'DEVUELTO') {
@@ -236,16 +242,16 @@ router.patch('/:recomendacionId/estado', async (req: AuthRequest, res: Response)
         res.status(400).json({ mensaje: 'Indica las observaciones para devolver el Informe.' }); return;
       }
       const [result] = await pool.query<ResultSetHeader>(
-        `UPDATE seguimiento_recomendaciones SET estatus=?, observaciones_planeacion=?, actualizado_por=?
-         WHERE recomendacion_id=? AND estatus='ENVIADO'`,
-        [siguiente, observaciones || null, req.usuario!.id, recomendacionId]
+        `UPDATE seguimiento_acciones SET estatus=?,observaciones_planeacion=?,actualizado_por=?
+         WHERE accion_id=? AND estatus='ENVIADO'`,
+        [siguiente,observaciones || null,req.usuario!.id,accionId]
       );
       if (!result.affectedRows) { res.status(409).json({ mensaje: 'El Informe cambió; actualiza la pantalla.' }); return; }
       const estadoTexto = siguiente === 'VALIDADO' ? 'validado' : 'devuelto';
       const aviso = await notificarJefaturas(
         acceso.licenciaturaId,
         `Informe ${estadoTexto} - Seguimiento a la Mejora Continua`,
-        `El Informe de la recomendación ${recomendacionId} de ${acceso.licenciaturaNombre} fue ${estadoTexto} por Planeación.${observaciones ? `\nObservaciones: ${observaciones}` : ''}`
+        `Una acción de la recomendación ${acceso.recomendacionId} de ${acceso.licenciaturaNombre} fue ${estadoTexto} por Planeación.${observaciones ? `\nObservaciones: ${observaciones}` : ''}`
       );
       res.json({
         mensaje: `${siguiente === 'VALIDADO' ? 'Informe validado.' : 'Informe devuelto con observaciones.'}${aviso ? ` ${aviso}` : ''}`,
@@ -260,14 +266,14 @@ router.patch('/:recomendacionId/estado', async (req: AuthRequest, res: Response)
       res.status(409).json({ mensaje: 'Solo se pueden enviar Informes en borrador o devueltos.' }); return;
     }
     const [result] = await pool.query<ResultSetHeader>(
-      `UPDATE seguimiento_recomendaciones SET estatus='ENVIADO', observaciones_planeacion=NULL, actualizado_por=?
-       WHERE recomendacion_id=? AND estatus IN ('BORRADOR','DEVUELTO')`,
-      [req.usuario!.id, recomendacionId]
+      `UPDATE seguimiento_acciones SET estatus='ENVIADO',observaciones_planeacion=NULL,actualizado_por=?
+       WHERE accion_id=? AND estatus IN ('BORRADOR','DEVUELTO')`,
+      [req.usuario!.id,accionId]
     );
     if (!result.affectedRows) { res.status(409).json({ mensaje: 'El Informe cambió; actualiza la pantalla.' }); return; }
     const aviso = await notificarPlaneacion(
       'Nuevo Informe enviado a Planeación - Seguimiento a la Mejora Continua',
-      `El Informe de la recomendación ${recomendacionId} de ${acceso.licenciaturaNombre} fue enviado a Planeación.`
+      `Una acción de la recomendación ${acceso.recomendacionId} de ${acceso.licenciaturaNombre} fue enviada a Planeación.`
     );
     res.json({ mensaje: `Informe enviado a Planeación.${aviso ? ` ${aviso}` : ''}` });
   } catch (error) {
@@ -277,10 +283,10 @@ router.patch('/:recomendacionId/estado', async (req: AuthRequest, res: Response)
 });
 
 router.post('/:recomendacionId/evidencias/enlace', requerirRoles('JEFATURA', 'ADMINISTRADOR'), async (req: AuthRequest, res: Response) => {
-  const recomendacionId = Number(req.params.recomendacionId);
+  const accionId = Number(req.params.recomendacionId);
   const titulo = String(req.body.titulo || '').trim();
   const valorUrl = String(req.body.url || '').trim();
-  if (!Number.isSafeInteger(recomendacionId) || recomendacionId < 1 || !titulo || titulo.length > 255) {
+  if (!Number.isSafeInteger(accionId) || accionId < 1 || !titulo || titulo.length > 255) {
     res.status(400).json({ mensaje: 'Indica un título válido para la evidencia.' }); return;
   }
   let url: URL;
@@ -293,16 +299,16 @@ router.post('/:recomendacionId/evidencias/enlace', requerirRoles('JEFATURA', 'AD
     res.status(400).json({ mensaje: 'La evidencia debe usar una liga HTTP o HTTPS.' }); return;
   }
   try {
-    const acceso = await obtenerAcceso(recomendacionId, res, req);
+    const acceso = await obtenerAcceso(accionId, res, req);
     if (!acceso) return;
     if (req.usuario!.rol === 'JEFATURA' && acceso.estatusInforme !== null &&
       acceso.estatusInforme !== 'BORRADOR' && acceso.estatusInforme !== 'DEVUELTO') {
       res.status(409).json({ mensaje: 'El Informe enviado o validado no admite cambios en evidencias.' }); return;
     }
     const [result] = await pool.query<ResultSetHeader>(
-      `INSERT INTO evidencias_recomendacion (recomendacion_id,tipo,titulo,url_externa,creado_por)
+      `INSERT INTO evidencias_accion (accion_id,tipo,titulo,url_externa,creado_por)
        VALUES (?,'ENLACE',?,?,?)`,
-      [recomendacionId, titulo, url.toString(), req.usuario!.id]
+      [accionId,titulo,url.toString(),req.usuario!.id]
     );
     res.status(201).json({ id: result.insertId, mensaje: 'Liga de evidencia agregada.' });
   } catch (error) {
@@ -312,9 +318,9 @@ router.post('/:recomendacionId/evidencias/enlace', requerirRoles('JEFATURA', 'AD
 });
 
 router.post('/:recomendacionId/evidencias/pdf', requerirRoles('JEFATURA', 'ADMINISTRADOR'), cargarArchivo, async (req: AuthRequest, res: Response) => {
-  const recomendacionId = Number(req.params.recomendacionId);
+  const accionId = Number(req.params.recomendacionId);
   const file = req.file;
-  if (!Number.isSafeInteger(recomendacionId) || recomendacionId < 1 || !file) {
+  if (!Number.isSafeInteger(accionId) || accionId < 1 || !file) {
     res.status(400).json({ mensaje: 'Selecciona un archivo PDF.' }); return;
   }
   try {
@@ -326,7 +332,7 @@ router.post('/:recomendacionId/evidencias/pdf', requerirRoles('JEFATURA', 'ADMIN
     res.status(400).json({ mensaje: 'El contenido del archivo no corresponde a un PDF válido.' }); return;
   }
   try {
-    const acceso = await obtenerAcceso(recomendacionId, res, req);
+    const acceso = await obtenerAcceso(accionId, res, req);
     if (!acceso) return;
     if (req.usuario!.rol === 'JEFATURA' && acceso.estatusInforme !== null &&
       acceso.estatusInforme !== 'BORRADOR' && acceso.estatusInforme !== 'DEVUELTO') {
@@ -340,10 +346,10 @@ router.post('/:recomendacionId/evidencias/pdf', requerirRoles('JEFATURA', 'ADMIN
     try {
       const titulo = path.basename(file.originalname).slice(0, 255) || 'Evidencia PDF';
       const [result] = await pool.query<ResultSetHeader>(
-        `INSERT INTO evidencias_recomendacion
-         (recomendacion_id,tipo,titulo,nombre_archivo,ruta_archivo,tamano_bytes,creado_por)
+        `INSERT INTO evidencias_accion
+         (accion_id,tipo,titulo,nombre_archivo,ruta_archivo,tamano_bytes,creado_por)
          VALUES (?,'PDF',?,?,?,?,?)`,
-        [recomendacionId, titulo, titulo, nombreAlmacenado, file.size, req.usuario!.id]
+        [accionId,titulo,titulo,nombreAlmacenado,file.size,req.usuario!.id]
       );
       res.status(201).json({ id: result.insertId, titulo, mensaje: 'Archivo PDF agregado.' });
     } catch (error) {
@@ -363,10 +369,12 @@ router.get('/evidencias/:id/archivo', async (req: AuthRequest, res: Response) =>
   }
   try {
     const [rows] = await pool.query<RowDataPacket[]>(
-      `SELECT e.recomendacion_id AS recomendacionId,e.ruta_archivo AS rutaArchivo,
+      `SELECT am.recomendacion_id AS recomendacionId,e.ruta_archivo AS rutaArchivo,
         e.nombre_archivo AS nombreArchivo,rp.licenciatura_id AS licenciaturaId,rp.estatus AS estatusPlan
-       FROM evidencias_recomendacion e
-       JOIN recomendaciones_plan rp ON rp.id=e.recomendacion_id WHERE e.id=? AND e.tipo='PDF'`,
+       FROM evidencias_accion e
+       JOIN acciones_mejora am ON am.id=e.accion_id
+       JOIN recomendaciones_plan rp ON rp.id=am.recomendacion_id
+       WHERE e.id=? AND e.tipo='PDF'`,
       [evidenciaId]
     );
     if (!rows.length) { res.status(404).json({ mensaje: 'Archivo de evidencia no encontrado.' }); return; }
@@ -403,12 +411,13 @@ router.delete('/evidencias/:id', requerirRoles('JEFATURA', 'ADMINISTRADOR'), asy
   }
   try {
     const [rows] = await pool.query<RowDataPacket[]>(
-      `SELECT e.recomendacion_id AS recomendacionId,e.ruta_archivo AS rutaArchivo,
+      `SELECT e.accion_id AS accionId,e.ruta_archivo AS rutaArchivo,
         rp.licenciatura_id AS licenciaturaId,rp.estatus AS estatusPlan,
-        sr.estatus AS estatusInforme
-       FROM evidencias_recomendacion e
-       JOIN recomendaciones_plan rp ON rp.id=e.recomendacion_id
-       LEFT JOIN seguimiento_recomendaciones sr ON sr.recomendacion_id=rp.id
+        sa.estatus AS estatusInforme
+       FROM evidencias_accion e
+       JOIN acciones_mejora am ON am.id=e.accion_id
+       JOIN recomendaciones_plan rp ON rp.id=am.recomendacion_id
+       LEFT JOIN seguimiento_acciones sa ON sa.accion_id=am.id
        WHERE e.id=?`,
       [evidenciaId]
     );
@@ -425,7 +434,7 @@ router.delete('/evidencias/:id', requerirRoles('JEFATURA', 'ADMINISTRADOR'), asy
     }
     const ruta = String(rows[0].rutaArchivo || '');
     const [result] = await pool.query<ResultSetHeader>(
-      'DELETE FROM evidencias_recomendacion WHERE id=?',
+      'DELETE FROM evidencias_accion WHERE id=?',
       [evidenciaId]
     );
     if (result.affectedRows && ruta && path.basename(ruta) === ruta) {

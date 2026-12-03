@@ -17,6 +17,7 @@ interface CicloReporteRow extends RowDataPacket {
 
 interface FilaReporteRow extends RowDataPacket {
   id: number;
+  accionId: number;
   categoria: string;
   indicador: string;
   recomendacion: string;
@@ -61,40 +62,42 @@ router.get('/:tipo/:formato', async (req: AuthRequest, res: Response) => {
     if (!ciclos.length) { res.status(404).json({ mensaje: 'El ciclo no pertenece a la licenciatura seleccionada.' }); return; }
     const ciclo = ciclos[0];
     const [rows] = await pool.query<FilaReporteRow[]>(
-      `SELECT rp.id,cat.nombre AS categoria,ind.nombre AS indicador,rp.recomendacion,rp.acciones,
-        rp.meta,ar.nombre AS areaResponsable,DATE_FORMAT(rp.fecha_cumplimiento,'%Y-%m-%d') AS fechaCumplimiento,
-        CONCAT(COALESCE(p.valor,0),'%') AS porcentaje,sr.observaciones
+      `SELECT rp.id,am.id AS accionId,cat.nombre AS categoria,ind.nombre AS indicador,
+        rp.recomendacion,am.descripcion AS acciones,am.meta,ar.nombre AS areaResponsable,
+        DATE_FORMAT(am.fecha_cumplimiento,'%Y-%m-%d') AS fechaCumplimiento,
+        CONCAT(COALESCE(p.valor,0),'%') AS porcentaje,sa.observaciones
        FROM recomendaciones_plan rp
+       JOIN acciones_mejora am ON am.recomendacion_id=rp.id
        JOIN cat_categorias cat ON cat.id=rp.categoria_id
        JOIN cat_indicadores ind ON ind.id=rp.indicador_id
-       JOIN cat_areas_responsables ar ON ar.id=rp.area_responsable_id
-       LEFT JOIN seguimiento_recomendaciones sr ON sr.recomendacion_id=rp.id
-       LEFT JOIN cat_porcentajes_avance p ON p.id=sr.porcentaje_id
+       JOIN cat_areas_responsables ar ON ar.id=am.area_responsable_id
+       LEFT JOIN seguimiento_acciones sa ON sa.accion_id=am.id
+       LEFT JOIN cat_porcentajes_avance p ON p.id=sa.porcentaje_id
        WHERE rp.ciclo_id=? AND rp.licenciatura_id=?
          AND (rp.estatus<>'BORRADOR' OR (rp.creado_por=? AND ?='JEFATURA'))
-       ORDER BY rp.id`,
+       ORDER BY rp.id,am.orden,am.id`,
       [cicloId, licenciaturaId, usuario.id, usuario.rol]
     );
 
-    let evidenciasPorRecomendacion = new Map<number, string[]>();
+    let evidenciasPorAccion = new Map<number, string[]>();
     if (tipo === 'informe' && rows.length) {
-      const ids = rows.map((row) => row.id);
+      const ids = rows.map((row) => row.accionId);
       const [evidencias] = await pool.query<RowDataPacket[]>(
-        `SELECT recomendacion_id AS recomendacionId,titulo,url_externa AS urlExterna
-         FROM evidencias_recomendacion WHERE recomendacion_id IN (${ids.map(() => '?').join(',')})
+        `SELECT accion_id AS accionId,titulo,url_externa AS urlExterna
+         FROM evidencias_accion WHERE accion_id IN (${ids.map(() => '?').join(',')})
          ORDER BY creado_en`,
         ids
       );
-      evidenciasPorRecomendacion = new Map<number, string[]>();
       for (const evidencia of evidencias) {
         const entry = String(evidencia.urlExterna || evidencia.titulo);
-        const lista = evidenciasPorRecomendacion.get(Number(evidencia.recomendacionId)) || [];
+        const lista = evidenciasPorAccion.get(Number(evidencia.accionId)) || [];
         lista.push(entry);
-        evidenciasPorRecomendacion.set(Number(evidencia.recomendacionId), lista);
+        evidenciasPorAccion.set(Number(evidencia.accionId), lista);
       }
     }
 
     const filas: FilaReporte[] = rows.map((row) => ({
+      recomendacionId: row.id,
       categoria: row.categoria,
       indicador: row.indicador,
       recomendacion: row.recomendacion,
@@ -105,7 +108,7 @@ router.get('/:tipo/:formato', async (req: AuthRequest, res: Response) => {
       ...(tipo === 'informe' ? {
         porcentajeAvance: row.porcentaje || '0%',
         observaciones: row.observaciones || 'Ninguna',
-        evidencias: (evidenciasPorRecomendacion.get(row.id) || ['Sin evidencias'])
+        evidencias: (evidenciasPorAccion.get(row.accionId) || ['Sin evidencias'])
           .map((item, index) => `${index + 1}. ${item}`)
           .join('\n'),
       } : {}),

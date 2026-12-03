@@ -35,6 +35,7 @@ la raíz, en este orden:
 
 ```bash
 sudo mariadb < base-de-datos/migracion_informes_borradores_evidencias.sql
+sudo mariadb < base-de-datos/migracion_seguimiento_por_accion.sql
 sudo mariadb < base-de-datos/migracion_rol_planeador.sql
 sudo mariadb < base-de-datos/migracion_notificaciones_correo.sql
 sudo mariadb < base-de-datos/migracion_cuentas_google.sql
@@ -61,8 +62,9 @@ producción.
 - `usuarios`, `licenciaturas` y `ciclos_acreditacion`: acceso, programas y
   periodos de acreditación.
 - `recomendaciones_plan` y `borradores_plan`: Planes y capturas privadas.
-- `seguimiento_recomendaciones` y `evidencias_recomendacion`: avances,
-  observaciones y evidencias.
+- `acciones_mejora`, `seguimiento_acciones` y `evidencias_accion`: acciones
+  individuales con su propio avance, observaciones y evidencias. La migración
+  conserva los seguimientos existentes como una primera acción por recomendación.
 - `cuentas_google` y `configuracion_google_activa`: tokens OAuth cifrados y
   selección del remitente Google.
 - `configuraciones_smtp` y `configuracion_smtp_activa`: datos heredados de

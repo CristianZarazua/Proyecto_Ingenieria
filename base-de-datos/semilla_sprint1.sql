@@ -55,3 +55,11 @@ VALUES
    'Convocar a las academias de computación para revisar temarios y emitir dictamen.',
    'Actualizar al menos el 85% de los programas de asignatura del área de computación.',
    '2026-11-30', 2);
+
+INSERT INTO acciones_mejora
+  (recomendacion_id, descripcion, meta, area_responsable_id, fecha_cumplimiento, orden)
+SELECT id, acciones, meta, area_responsable_id, fecha_cumplimiento, 1
+FROM recomendaciones_plan rp
+WHERE NOT EXISTS (
+  SELECT 1 FROM acciones_mejora am WHERE am.recomendacion_id=rp.id
+);

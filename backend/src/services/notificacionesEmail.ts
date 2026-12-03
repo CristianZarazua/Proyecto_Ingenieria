@@ -106,19 +106,18 @@ export async function procesarRecordatoriosSemanales(fecha = new Date()): Promis
   try {
     const [usuarios] = await pool.query<PendientesRow[]>(
       `SELECT u.id,u.email,
-        COALESCE(SUM(
-          CASE WHEN rp.estatus='DEVUELTO'
+        COUNT(DISTINCT CASE WHEN rp.estatus='DEVUELTO'
             OR (rp.estatus='BORRADOR' AND rp.creado_por=u.id)
-            THEN 1 ELSE 0 END
-        ),0) AS planesPendientes,
-        COALESCE(SUM(
-          CASE WHEN rp.estatus<>'BORRADOR'
-            AND COALESCE(sr.estatus,'BORRADOR') IN ('BORRADOR','DEVUELTO')
-            THEN 1 ELSE 0 END
-        ),0) AS informesPendientes
+            THEN rp.id ELSE NULL END
+        ) AS planesPendientes,
+        COUNT(DISTINCT CASE WHEN rp.estatus<>'BORRADOR'
+            AND COALESCE(sa.estatus,'BORRADOR') IN ('BORRADOR','DEVUELTO')
+            THEN am.id ELSE NULL END
+        ) AS informesPendientes
        FROM usuarios u
        LEFT JOIN recomendaciones_plan rp ON rp.licenciatura_id=u.licenciatura_id
-       LEFT JOIN seguimiento_recomendaciones sr ON sr.recomendacion_id=rp.id
+       LEFT JOIN acciones_mejora am ON am.recomendacion_id=rp.id
+       LEFT JOIN seguimiento_acciones sa ON sa.accion_id=am.id
        WHERE u.rol='JEFATURA' AND u.activo=1 AND u.bloqueado=0
        GROUP BY u.id,u.email
        HAVING planesPendientes>0 OR informesPendientes>0`

@@ -170,7 +170,7 @@ export default function ResumenTableroPage() {
       planesPorEstado,
       progresoPorCategoria,
       avancePorCiclo,
-      recomendaciones: seguimientosVisibles.length,
+      acciones: seguimientosVisibles.length,
     };
   }, [planesVisibles, seguimientosVisibles]);
 
@@ -231,8 +231,8 @@ export default function ResumenTableroPage() {
         aria-label="Indicadores principales"
       >
         <Indicador
-          etiqueta="Recomendaciones en seguimiento"
-          valor={metricas.recomendaciones}
+          etiqueta="Acciones en seguimiento"
+          valor={metricas.acciones}
           detalle={`${ciclosVisibles.length} ciclos de acreditación`}
           color="#134074"
         />
@@ -269,7 +269,7 @@ export default function ResumenTableroPage() {
               { etiqueta: 'En proceso · 1–99 %', total: metricas.avance.proceso, color: COLORES_AVANCE.proceso },
               { etiqueta: 'No atendidas · 0 %', total: metricas.avance.sinIniciar, color: COLORES_AVANCE.sinIniciar },
             ]}
-            total={metricas.recomendaciones}
+            total={metricas.acciones}
           />
         </article>
 
@@ -407,7 +407,7 @@ function GraficaDona({ segmentos, total }: {
 
   return (
     <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row sm:justify-center">
-      <svg viewBox="0 0 120 120" className="h-40 w-40 shrink-0" role="img" aria-label={`Total de recomendaciones: ${total}`}>
+      <svg viewBox="0 0 120 120" className="h-40 w-40 shrink-0" role="img" aria-label={`Total de acciones: ${total}`}>
         <circle className="donut-track chart-donut-track" cx="60" cy="60" r={radio} fill="none" stroke="#E2E8F0" strokeWidth="14" />
         {total > 0 && segmentos.map((segmento) => {
           const longitud = (segmento.total / total) * circunferencia;
@@ -430,7 +430,7 @@ function GraficaDona({ segmentos, total }: {
           );
         })}
         <text x="60" y="57" textAnchor="middle" className="fill-slate-900 text-[20px] font-bold">{total}</text>
-        <text x="60" y="73" textAnchor="middle" className="fill-slate-500 text-[8px]">recomendaciones</text>
+        <text x="60" y="73" textAnchor="middle" className="fill-slate-500 text-[8px]">acciones</text>
       </svg>
       <div className="w-full max-w-sm space-y-3">
         {segmentos.map((segmento) => (
@@ -439,7 +439,7 @@ function GraficaDona({ segmentos, total }: {
             <strong className="text-slate-800">{segmento.total}</strong>
           </div>
         ))}
-        {total === 0 && <p className="text-xs text-slate-500">Aún no hay recomendaciones en seguimiento.</p>}
+        {total === 0 && <p className="text-xs text-slate-500">Aún no hay acciones en seguimiento.</p>}
       </div>
     </div>
   );

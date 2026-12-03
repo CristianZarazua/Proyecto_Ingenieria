@@ -31,9 +31,26 @@ body {
 
 .fondo-unam-animado {
   background:
-    radial-gradient(900px 420px at 100% 0%, rgb(212 175 55 / 22%), transparent 55%),
-    radial-gradient(700px 380px at 0% 100%, rgb(19 64 116 / 45%), transparent 50%),
-    linear-gradient(165deg, var(--brand-deep) 0%, var(--brand-navy) 48%, var(--brand-blue) 100%);
+    radial-gradient(760px 420px at 92% 8%, rgb(242 231 182 / 25%), transparent 58%),
+    radial-gradient(760px 520px at 4% 92%, rgb(52 120 183 / 48%), transparent 62%),
+    linear-gradient(125deg, #071930 0%, #0b2545 32%, #174d7d 58%, #806f48 82%, #d4af37 112%);
+  background-size: 140% 140%;
+  animation: marca-unam 18s ease-in-out infinite alternate;
+}
+
+.login-panel {
+  position: relative;
+  overflow: hidden;
+  border-color: rgb(255 255 255 / 62%);
+  box-shadow: 0 28px 80px rgb(3 16 34 / 34%), 0 4px 18px rgb(212 175 55 / 12%);
+}
+
+.login-panel::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: linear-gradient(90deg, #0b2545, #134074 36%, #3478b7 58%, #d4af37 82%, #f2e7b6);
+  content: "";
 }
 
 .fondo-liquido {
@@ -186,6 +203,11 @@ body {
   to { opacity: 1; transform: none; }
 }
 
+@keyframes marca-unam {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
 @keyframes icono-entrada {
   from { opacity: 0; transform: translateY(3px) scale(0.9); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -195,6 +217,7 @@ body {
   .aparecer,
   .icono-entrada,
   .fondo-unam-animado,
+  .login-panel,
   .sidebar-unam-animada,
   .chart-bar-fill,
   .chart-stack-segment,
@@ -301,6 +324,23 @@ textarea::placeholder {
 .tablero-app .text-sm {
   font-size: 1rem;
   line-height: 1.5rem;
+}
+
+.boton-unam {
+  background-image: linear-gradient(105deg, #0b2545 0%, #134074 38%, #28628f 62%, #806f48 82%, #765a10 100%);
+  box-shadow: 0 5px 14px rgb(11 37 69 / 18%);
+  transition: filter 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.boton-unam:hover {
+  filter: saturate(1.12) brightness(1.08);
+  box-shadow: 0 8px 18px rgb(11 37 69 / 24%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boton-unam {
+    transition: none;
+  }
 }
 
 .tablero-app.tema-oscuro {

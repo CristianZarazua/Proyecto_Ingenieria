@@ -11,14 +11,45 @@ import {
   RecomendacionPlan,
   EstadoPlan,
   BorradorPlan,
+  ItemAccionMejora,
+  ItemPlan,
 } from '@/tipos/sistema';
 
 interface ItemRecomendacionForm {
   recomendacion: string;
-  acciones: string;
-  meta: string;
-  areaResponsableId: number;
-  fechaCumplimiento: string;
+  accionesMejora: ItemAccionMejora[];
+}
+
+type CampoAccion = Exclude<keyof ItemAccionMejora, 'id'>;
+
+function nuevaAccion(areaResponsableId: number): ItemAccionMejora {
+  return { descripcion: '', meta: '', areaResponsableId, fechaCumplimiento: '' };
+}
+
+function nuevaRecomendacion(areaResponsableId: number): ItemRecomendacionForm {
+  return { recomendacion: '', accionesMejora: [nuevaAccion(areaResponsableId)] };
+}
+
+function normalizarRecomendacionesBorrador(recomendaciones: ItemPlan[], areaResponsableId: number): ItemRecomendacionForm[] {
+  return recomendaciones.map((item) => {
+    const legado = item as ItemPlan & Partial<{
+      acciones: string;
+      meta: string;
+      areaResponsableId: number;
+      fechaCumplimiento: string;
+    }>;
+    return {
+      recomendacion: item.recomendacion || '',
+      accionesMejora: item.accionesMejora?.length
+        ? item.accionesMejora
+        : [{
+          descripcion: legado.acciones || '',
+          meta: legado.meta || '',
+          areaResponsableId: legado.areaResponsableId || areaResponsableId,
+          fechaCumplimiento: legado.fechaCumplimiento || '',
+        }],
+    };
+  });
 }
 
 export default function PlanesPage() {
@@ -40,9 +71,7 @@ export default function PlanesPage() {
   const [cicloId, setCicloId] = useState<number>(0);
   const [categoriaId, setCategoriaId] = useState<number>(0);
   const [indicadorId, setIndicadorId] = useState<number>(0);
-  const [items, setItems] = useState<ItemRecomendacionForm[]>([
-    { recomendacion: '', acciones: '', meta: '', areaResponsableId: 0, fechaCumplimiento: '' },
-  ]);
+  const [items, setItems] = useState<ItemRecomendacionForm[]>([nuevaRecomendacion(0)]);
 
   const cargarPlanes = async (licId?: number | null, cicId?: number | null) => {
     try {
@@ -91,7 +120,7 @@ export default function PlanesPage() {
         setCategoriaId(catIni);
         setIndicadorId(indIni);
         setCicloId(cicloInicial);
-        setItems([{ recomendacion: '', acciones: '', meta: '', areaResponsableId: areaIni, fechaCumplimiento: '' }]);
+        setItems([nuevaRecomendacion(areaIni)]);
 
         if (sesion.rol === 'JEFATURA') {
           const destino = licUrl || sesion.licenciaturaId;
@@ -110,7 +139,7 @@ export default function PlanesPage() {
 
   const agregarFilaRecomendacion = () => {
     const areaIni = catalogos?.areas[0]?.id || 0;
-    setItems([...items, { recomendacion: '', acciones: '', meta: '', areaResponsableId: areaIni, fechaCumplimiento: '' }]);
+    setItems([...items, nuevaRecomendacion(areaIni)]);
   };
 
   const quitarFila = (idx: number) => {
@@ -120,6 +149,35 @@ export default function PlanesPage() {
 
   const actualizarFila = (idx: number, campo: keyof ItemRecomendacionForm, valor: string | number) => {
     setItems(items.map((it, i) => (i === idx ? { ...it, [campo]: valor } : it)));
+  };
+
+  const agregarAccion = (recomendacionIdx: number) => {
+    const areaIni = catalogos?.areas[0]?.id || 0;
+    setItems(items.map((item, index) => index === recomendacionIdx
+      ? { ...item, accionesMejora: [...item.accionesMejora, nuevaAccion(areaIni)] }
+      : item));
+  };
+
+  const quitarAccion = (recomendacionIdx: number, accionIdx: number) => {
+    setItems(items.map((item, index) => index === recomendacionIdx && item.accionesMejora.length > 1
+      ? { ...item, accionesMejora: item.accionesMejora.filter((_, actionIndex) => actionIndex !== accionIdx) }
+      : item));
+  };
+
+  const actualizarAccion = (
+    recomendacionIdx: number,
+    accionIdx: number,
+    campo: CampoAccion,
+    valor: string | number
+  ) => {
+    setItems(items.map((item, index) => index === recomendacionIdx
+      ? {
+        ...item,
+        accionesMejora: item.accionesMejora.map((accion, actionIndex) =>
+          actionIndex === accionIdx ? { ...accion, [campo]: valor } : accion
+        ),
+      }
+      : item));
   };
 
   const guardarPlan = async (e: React.FormEvent) => {
@@ -156,7 +214,7 @@ export default function PlanesPage() {
       }
       setMostrarForm(false);
       const areaIni = catalogos?.areas[0]?.id || 0;
-      setItems([{ recomendacion: '', acciones: '', meta: '', areaResponsableId: areaIni, fechaCumplimiento: '' }]);
+      setItems([nuevaRecomendacion(areaIni)]);
       setCicloFiltro(cicloId);
       cargarPlanes(usuario.rol === 'JEFATURA' ? usuario.licenciaturaId : licFiltro || null, cicloId);
     } catch (err: unknown) {
@@ -191,8 +249,8 @@ export default function PlanesPage() {
     setCategoriaId(borrador.datos.categoriaId || 0);
     setIndicadorId(borrador.datos.indicadorId || 0);
     setItems(borrador.datos.recomendaciones?.length
-      ? borrador.datos.recomendaciones
-      : [{ recomendacion: '', acciones: '', meta: '', areaResponsableId: 0, fechaCumplimiento: '' }]);
+      ? normalizarRecomendacionesBorrador(borrador.datos.recomendaciones, catalogos?.areas[0]?.id || 0)
+      : [nuevaRecomendacion(catalogos?.areas[0]?.id || 0)]);
     if (usuario?.rol !== 'JEFATURA') setLicFiltro(borrador.licenciaturaId || 0);
     setMostrarForm(true);
     setError('');
@@ -247,6 +305,7 @@ export default function PlanesPage() {
     usuario.rol === 'JEFATURA' ? c.licenciaturaId === usuario.licenciaturaId : (!licFiltro || c.licenciaturaId === licFiltro)
   );
   const planesDelCiclo = planes.filter((plan) => plan.cicloId === cicloId);
+  const estadoPlanGlobal = planesDelCiclo[0]?.estadoPlanGlobal || 'SIN_CAPTURA';
 
   return (
     <div className="mx-auto w-full max-w-[1700px] space-y-6">
@@ -392,6 +451,10 @@ export default function PlanesPage() {
         <div className="border-b border-slate-100 p-4">
           <h2 className="font-bold text-slate-800">Vista previa del Plan de Mejora Continua</h2>
           <p className="mt-1 text-xs text-slate-600">Contenido del ciclo seleccionado, con las columnas del formato institucional.</p>
+          <p className="mt-2 text-xs font-semibold text-[#134074]">
+            Estado global del plan: {estadoPlanGlobal === 'EN_REVISION' ? 'En revisión' : estadoPlanGlobal === 'SIN_CAPTURA' ? 'Sin captura' : estadoPlanGlobal}
+            {estadoPlanGlobal === 'VALIDADO' && ' · Todas las recomendaciones están aprobadas'}
+          </p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-[1300px] border-collapse text-left text-xs">
@@ -403,13 +466,29 @@ export default function PlanesPage() {
               </tr>
             </thead>
             <tbody>
-              {planesDelCiclo.map((plan) => (
-                <tr key={plan.id} className="align-top even:bg-slate-50">
-                  {[plan.categoriaNombre, plan.indicadorNombre, plan.recomendacion, plan.acciones, plan.meta, plan.areaResponsableNombre, plan.fechaCumplimiento].map((valor, indice) => (
-                    <td key={`${plan.id}-${indice}`} className="whitespace-pre-wrap border border-slate-300 px-3 py-2">{valor}</td>
-                  ))}
-                </tr>
-              ))}
+              {planesDelCiclo.flatMap((plan) => {
+                const acciones = plan.accionesMejora?.length ? plan.accionesMejora : [{
+                  id: 0,
+                  descripcion: plan.acciones,
+                  meta: plan.meta,
+                  areaResponsableNombre: plan.areaResponsableNombre,
+                  fechaCumplimiento: plan.fechaCumplimiento,
+                }];
+                return acciones.map((accion, accionIdx) => (
+                  <tr key={`${plan.id}-${accion.id || accionIdx}`} className="align-top even:bg-slate-50">
+                    {accionIdx === 0 && (
+                      <>
+                        <td rowSpan={acciones.length} className="whitespace-pre-wrap border border-slate-300 px-3 py-2">{plan.categoriaNombre}</td>
+                        <td rowSpan={acciones.length} className="whitespace-pre-wrap border border-slate-300 px-3 py-2">{plan.indicadorNombre}</td>
+                        <td rowSpan={acciones.length} className="whitespace-pre-wrap border border-slate-300 px-3 py-2">{plan.recomendacion}</td>
+                      </>
+                    )}
+                    {[accion.descripcion, accion.meta, accion.areaResponsableNombre, accion.fechaCumplimiento].map((valor, indice) => (
+                      <td key={`${plan.id}-${accion.id}-${indice}`} className="whitespace-pre-wrap border border-slate-300 px-3 py-2">{valor}</td>
+                    ))}
+                  </tr>
+                ));
+              })}
               {planesDelCiclo.length === 0 && (
                 <tr><td colSpan={7} className="border border-slate-300 px-3 py-6 text-center text-slate-500">No hay recomendaciones para mostrar en este ciclo.</td></tr>
               )}
@@ -496,53 +575,69 @@ export default function PlanesPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Acciones</label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={item.acciones}
-                    onChange={(e) => actualizarFila(idx, 'acciones', e.target.value)}
-                    className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Meta (texto libre)</label>
-                    <input
-                      type="text"
-                      required
-                      value={item.meta}
-                      onChange={(e) => actualizarFila(idx, 'meta', e.target.value)}
-                      className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Área responsable</label>
-                    <select
-                      value={item.areaResponsableId}
-                      onChange={(e) => actualizarFila(idx, 'areaResponsableId', Number(e.target.value))}
-                      required
-                      className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
-                    >
-                      {(catalogos?.areas || []).map((a) => (
-                        <option key={a.id} value={a.id}>{a.nombre}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Fecha de cumplimiento</label>
-                    <input
-                      type="date"
-                      required
-                      value={item.fechaCumplimiento}
-                      onChange={(e) => actualizarFila(idx, 'fechaCumplimiento', e.target.value)}
-                      className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
-                    />
-                  </div>
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase text-[#134074]">Acciones y metas de mejora</h3>
+                  <p className="text-xs text-slate-600">Cada fila corresponde a una acción y una meta con seguimiento independiente. Si una acción tiene metas con avances distintos, agrega una fila por meta.</p>
+                  {item.accionesMejora.map((accion, accionIdx) => (
+                    <div key={accion.id ?? accionIdx} className="space-y-3 rounded-md border border-slate-200 bg-white p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-700">Acción #{accionIdx + 1}</span>
+                        {item.accionesMejora.length > 1 && (
+                          <button type="button" onClick={() => quitarAccion(idx, accionIdx)} className="text-xs font-semibold text-red-600 hover:underline">
+                            Quitar acción
+                          </button>
+                        )}
+                      </div>
+                      <label className="block text-xs font-medium text-slate-700">
+                        Acción de mejora
+                        <textarea
+                          rows={2}
+                          required
+                          value={accion.descripcion}
+                          onChange={(e) => actualizarAccion(idx, accionIdx, 'descripcion', e.target.value)}
+                          className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+                        />
+                      </label>
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                        <label className="block text-xs font-medium text-slate-700">
+                          Meta
+                          <input
+                            type="text"
+                            required
+                            value={accion.meta}
+                            onChange={(e) => actualizarAccion(idx, accionIdx, 'meta', e.target.value)}
+                            className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+                          />
+                        </label>
+                        <label className="block text-xs font-medium text-slate-700">
+                          Área responsable
+                          <select
+                            value={accion.areaResponsableId}
+                            onChange={(e) => actualizarAccion(idx, accionIdx, 'areaResponsableId', Number(e.target.value))}
+                            required
+                            className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+                          >
+                            {(catalogos?.areas || []).map((area) => (
+                              <option key={area.id} value={area.id}>{area.nombre}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block text-xs font-medium text-slate-700">
+                          Fecha de cumplimiento
+                          <input
+                            type="date"
+                            required
+                            value={accion.fechaCumplimiento}
+                            onChange={(e) => actualizarAccion(idx, accionIdx, 'fechaCumplimiento', e.target.value)}
+                            className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => agregarAccion(idx)} className="rounded border border-[#134074] px-3 py-2 text-xs font-semibold text-[#134074] hover:bg-slate-100">
+                    + Agregar acción
+                  </button>
                 </div>
               </div>
             ))}
@@ -591,16 +686,18 @@ export default function PlanesPage() {
                       p.estatus === 'DEVUELTO' ? 'bg-rose-100 text-rose-800' :
                       p.estatus === 'ENVIADO' ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-700'
                     }`}>{p.estatus}</span>
-                    <span className="text-slate-500">Cumplimiento: <strong>{p.fechaCumplimiento}</strong></span>
                   </div>
                 </div>
                 <p className="mt-2 text-xs font-semibold text-[#134074]">{p.categoriaNombre} — {p.indicadorNombre}</p>
                 <p className="mt-2 text-sm text-slate-800"><strong>Recomendación:</strong> {p.recomendacion}</p>
-                <p className="mt-1 text-sm text-slate-700"><strong>Acciones:</strong> {p.acciones}</p>
-                <div className="mt-2 flex flex-wrap gap-6 text-xs text-slate-600">
-                  <span><strong>Meta:</strong> {p.meta}</span>
-                  <span><strong>Área responsable:</strong> {p.areaResponsableNombre}</span>
-                </div>
+                <ul className="mt-3 space-y-2 text-xs text-slate-600">
+                  {p.accionesMejora.map((accion, indice) => (
+                    <li key={accion.id} className="rounded bg-slate-50 p-3">
+                      <strong>Acción {indice + 1}:</strong> {accion.descripcion}
+                      <span className="block"><strong>Meta:</strong> {accion.meta} · <strong>Área:</strong> {accion.areaResponsableNombre} · <strong>Fecha:</strong> {accion.fechaCumplimiento}</span>
+                    </li>
+                  ))}
+                </ul>
                 {p.observacionesPlaneacion && (
                   <div className="mt-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                     <strong>Observaciones de Planeación:</strong> {p.observacionesPlaneacion}
@@ -699,16 +796,18 @@ function FormularioCorreccion({ plan, areas, onSubmit }: {
 }) {
   const [correccion, setCorreccion] = useState<ItemRecomendacionForm>({
     recomendacion: plan.recomendacion,
-    acciones: plan.acciones,
-    meta: plan.meta,
-    areaResponsableId: plan.areaResponsableId,
-    fechaCumplimiento: plan.fechaCumplimiento,
+    accionesMejora: plan.accionesMejora.map((accion) => ({ ...accion })),
   });
   const [guardando, setGuardando] = useState(false);
   const [errorLocal, setErrorLocal] = useState('');
 
-  const actualizar = (campo: keyof ItemRecomendacionForm, valor: string | number) => {
-    setCorreccion((actual) => ({ ...actual, [campo]: valor }));
+  const actualizarAccionLocal = (indice: number, campo: CampoAccion, valor: string | number) => {
+    setCorreccion((actual) => ({
+      ...actual,
+      accionesMejora: actual.accionesMejora.map((accion, actionIndex) =>
+        actionIndex === indice ? { ...accion, [campo]: valor } : accion
+      ),
+    }));
   };
 
   const reenviar = async (e: React.FormEvent) => {
@@ -729,28 +828,57 @@ function FormularioCorreccion({ plan, areas, onSubmit }: {
       <p className="text-xs font-bold text-rose-900">Corrige la recomendación devuelta por Planeación</p>
       <label className="block text-xs font-medium text-slate-700">
         Recomendación
-        <textarea required value={correccion.recomendacion} onChange={(e) => actualizar('recomendacion', e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
+        <textarea required value={correccion.recomendacion} onChange={(e) => setCorreccion((actual) => ({ ...actual, recomendacion: e.target.value }))} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
       </label>
-      <label className="block text-xs font-medium text-slate-700">
-        Acciones
-        <textarea required value={correccion.acciones} onChange={(e) => actualizar('acciones', e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
-      </label>
-      <div className="grid gap-3 md:grid-cols-3">
-        <label className="block text-xs font-medium text-slate-700">
-          Meta
-          <input required value={correccion.meta} onChange={(e) => actualizar('meta', e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
-        </label>
-        <label className="block text-xs font-medium text-slate-700">
-          Área responsable
-          <select required value={correccion.areaResponsableId} onChange={(e) => actualizar('areaResponsableId', Number(e.target.value))} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
-            {areas.map((area) => <option key={area.id} value={area.id}>{area.nombre}</option>)}
-          </select>
-        </label>
-        <label className="block text-xs font-medium text-slate-700">
-          Fecha de cumplimiento
-          <input required type="date" value={correccion.fechaCumplimiento} onChange={(e) => actualizar('fechaCumplimiento', e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
-        </label>
-      </div>
+      {correccion.accionesMejora.map((accion, indice) => (
+        <div key={accion.id ?? indice} className="space-y-3 rounded border border-slate-200 bg-white p-3">
+          <div className="flex items-center justify-between">
+            <strong className="text-xs text-[#134074]">Acción #{indice + 1}</strong>
+            {correccion.accionesMejora.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setCorreccion((actual) => ({
+                  ...actual,
+                  accionesMejora: actual.accionesMejora.filter((_, actionIndex) => actionIndex !== indice),
+                }))}
+                className="text-xs font-semibold text-red-700 hover:underline"
+              >
+                Quitar acción
+              </button>
+            )}
+          </div>
+          <label className="block text-xs font-medium text-slate-700">
+            Acción de mejora
+            <textarea required value={accion.descripcion} onChange={(e) => actualizarAccionLocal(indice, 'descripcion', e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
+          </label>
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="block text-xs font-medium text-slate-700">
+              Meta
+              <input required value={accion.meta} onChange={(e) => actualizarAccionLocal(indice, 'meta', e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="block text-xs font-medium text-slate-700">
+              Área responsable
+              <select required value={accion.areaResponsableId} onChange={(e) => actualizarAccionLocal(indice, 'areaResponsableId', Number(e.target.value))} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+                {areas.map((area) => <option key={area.id} value={area.id}>{area.nombre}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-medium text-slate-700">
+              Fecha de cumplimiento
+              <input required type="date" value={accion.fechaCumplimiento} onChange={(e) => actualizarAccionLocal(indice, 'fechaCumplimiento', e.target.value)} className="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm" />
+            </label>
+          </div>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => setCorreccion((actual) => ({
+          ...actual,
+          accionesMejora: [...actual.accionesMejora, nuevaAccion(areas[0]?.id || 0)],
+        }))}
+        className="rounded border border-[#134074] px-3 py-2 text-xs font-semibold text-[#134074] hover:bg-slate-100"
+      >
+        + Agregar acción
+      </button>
       {errorLocal && <p className="text-xs text-red-700">{errorLocal}</p>}
       <button type="submit" disabled={guardando} className="rounded bg-[#0B2545] px-4 py-2 text-xs font-semibold text-white hover:bg-[#134074] disabled:opacity-50">
         Corregir y reenviar
